@@ -1,0 +1,45 @@
+// 듣기, 말하기, 소리. host는 시안 화면처럼 마이크를 다른 방식으로 쓰는 곳에서 바꿔 끼운다.
+import {S, save} from './state.js';
+export const host = {ear: null, speak: null, hush: null, ask: null};
+export const caps = {voice: false, coach: false};
+
+/* 말하기: 서버 목소리(ElevenLabs)가 있으면 그것을, 없으면 브라우저 목소리를 쓴다 */
+let queue = Promise.resolve(), ticket = 0, playing = null;
+export function hush() { ticket++; host.hush?.(); playing?.pause(); playing = null; queue = Promise.resolve(); window.speechSynthesis?.cancel(); }
+export function voice(text, more) {
+  if (!S.sound || !text) return; if (!more) hush(); if (host.speak) return host.speak(text, more);
+  const id = ticket; if (!caps.voice) return browserVoice(text);
+  const load = fetch('/api/voice', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({text: text.slice(0, 400)})}).then(r => r.ok ? r.blob() : null).catch(() => null);
+  queue = queue.then(async () => { const b = await load; if (id !== ticket) return; if (!b) return browserVoice(text);
+    const url = URL.createObjectURL(b), a = playing = new Audio(url); await new Promise(ok => { a.onended = a.onpause = a.onerror = ok; a.play().catch(ok); }); URL.revokeObjectURL(url); });
+}
+function browserVoice(text) { if (!window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; const v = speechSynthesis.getVoices().filter(v => v.lang.startsWith('ko')); u.voice = v.find(v => /natural|online|google|premium|enhanced/i.test(v.name)) || v[0] || null; speechSynthesis.speak(u); }
+export function toggleSound() { S.sound = !S.sound; save(); if (!S.sound) hush(); return S.sound; }
+
+/* 나무 기물이 판에 닿는 소리 */
+let ac;
+export function clack(hard) { if (!S.sound || navigator.userActivation?.hasBeenActive === false) return; try { ac ??= new AudioContext(); const n = ac.sampleRate * .07, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (n * .11));
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; f.type = 'bandpass'; f.frequency.value = hard ? 1500 : 950; f.Q.value = 1.4; g.gain.value = .5; s.connect(f).connect(g).connect(ac.destination); s.start(); } catch {} }
+
+/* 듣기. on은 {part, final, end, fail}. 멈추는 함수를 돌려준다 */
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+export const canListen = () => Boolean(host.ear || Recognition);
+export function listen(on) {
+  hush(); if (host.ear) return host.ear(on);
+  const r = new Recognition(); let words = '', timer, over = false; r.lang = 'ko-KR'; r.interimResults = true; r.continuous = true;
+  const end = () => { if (over) return; over = true; clearTimeout(timer); try { r.stop(); } catch {} on.end(words.trim()); };
+  r.onresult = e => { let part = ''; words = ''; for (const x of e.results) x.isFinal ? words += x[0].transcript + ' ' : part += x[0].transcript; on.part((words + part).trim()); clearTimeout(timer); timer = setTimeout(end, part ? 3000 : 1700); };
+  r.onerror = e => { if (over) return; if (e.error === 'no-speech' || e.error === 'aborted') return end(); over = true; clearTimeout(timer); on.fail(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? '마이크가 막혀 있어요. 주소창 옆에서 마이크를 허용하거나 글로 써 주세요.' : '마이크를 켜지 못했어요. 글로 써 주세요.'); };
+  r.onend = end; try { r.start(); } catch { over = true; on.fail('마이크를 켜지 못했어요. 글로 써 주세요.'); } return end;
+}
+
+/* 코치에게 묻기. 답이 오는 대로 onText에 전체 글을 넘긴다 */
+export async function askCoach(body, onText, signal) {
+  if (host.ask) return host.ask(body, onText);
+  const r = await fetch('/api/coach', {method: 'POST', signal, headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
+  if (!r.ok) throw Object.assign(new Error('coach'), {say: (await r.json().catch(() => ({}))).error});
+  const dec = new TextDecoder(), rd = r.body.getReader(); let buf = '', all = '';
+  for (;;) { const {value, done} = await rd.read(); buf += dec.decode(value, {stream: !done}); const L = buf.split('\n'); buf = L.pop();
+    for (const l of L) { if (!l) continue; const o = JSON.parse(l); if (o.t) onText(all += o.t); if (o.done) return all; if (o.error) throw Object.assign(new Error(o.error), {say: o.error === 'busy' ? '코치에게 질문이 몰리고 있어요. 조금 뒤에 다시 물어봐 주세요.' : ''}); }
+    if (done) throw new Error('cut'); }
+}

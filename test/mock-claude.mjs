@@ -1,0 +1,16 @@
+// Claude API를 흉내 내는 서버. 요청 모양을 검사하고 정해 둔 답을 흘려보낸다
+import http from 'node:http';
+export const seen = [];
+export const mock = http.createServer(async (req, res) => {
+  let b = ''; for await (const c of req) b += c; const body = JSON.parse(b); seen.push({url: req.url, beta: req.headers['anthropic-beta'], body});
+  if (body.messages.at(-1).content.includes('거절시험')) return stream(res, [], 'refusal');
+  stream(res, ['킹을 먼저 챙긴 건 좋은 ', '습관이에요. 그런데 상대가 ', '다음에 무엇을 노리나요?\n유형: 상대 응수'], 'end_turn');
+});
+async function stream(res, parts, stop) {
+  res.writeHead(200, {'content-type': 'text/event-stream'}); const ev = (type, d) => res.write(`event: ${type}\ndata: ${JSON.stringify({type, ...d})}\n\n`);
+  ev('message_start', {message: {id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-6', content: [], stop_reason: null, stop_sequence: null, usage: {input_tokens: 10, output_tokens: 1}}});
+  ev('content_block_start', {index: 0, content_block: {type: 'text', text: ''}});
+  for (const text of parts) { ev('content_block_delta', {index: 0, delta: {type: 'text_delta', text}}); await new Promise(r => setTimeout(r, 30)); }
+  ev('content_block_stop', {index: 0}); ev('message_delta', {delta: {stop_reason: stop, stop_sequence: null}, usage: {output_tokens: 20}}); ev('message_stop', {}); res.end();
+}
+if (process.argv[1].endsWith('mock-claude.mjs')) mock.listen(8199);

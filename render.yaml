@@ -1,42 +1,32 @@
+# 기존 Render 서비스와 같은 이름, 같은 환경 변수를 쓴다. sync: false 값은 Render 화면에만 저장된다.
 services:
   - type: web
     name: chessy-singapore
     runtime: node
     region: singapore
     plan: 0.5c-512mb
-    buildCommand: npm install
+    buildCommand: npm ci --omit=dev
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
-      - key: NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN
-        sync: false
-      - key: NEXT_PUBLIC_POSTHOG_HOST
-        value: https://us.i.posthog.com
+      - key: SITE_URL
+        value: https://easymate.online
       - key: DATABASE_URL
         sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false
-      - key: UPSTASH_REDIS_REST_URL
-        sync: false
-      - key: UPSTASH_REDIS_REST_TOKEN
-        sync: false
       - key: STAFF_EMAILS
         sync: false
-      - key: METERED_TURN_API_URL
+      - key: NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN
         sync: false
-      - key: METERED_TURN_API_KEY
+      - key: NEXT_PUBLIC_POSTHOG_HOST
+        value: https://us.i.posthog.com
+      # 새로 넣을 값
+      - key: ANTHROPIC_API_KEY
         sync: false
-      - key: NVIDIA_API_KEY
+      - key: ELEVENLABS_API_KEY
         sync: false
-      - key: NVIDIA_API_BASE_URL
-        value: https://integrate.api.nvidia.com/v1
-      - key: NVIDIA_TRANSLATION_MODEL
-        value: nvidia/riva-translate-4b-instruct-v1.1
-      - key: NVIDIA_SAFETY_MODEL
-        value: nvidia/nemotron-3.5-content-safety
-      - key: MYMEMORY_EMAIL
+      - key: ELEVENLABS_VOICE_ID
         sync: false
-      - key: MYMEMORY_ENDPOINT
-        value: https://api.mymemory.translated.net
