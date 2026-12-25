@@ -41,8 +41,8 @@ export function trip(app, arg) {
     }
     hurry = false;
   };
-  let telling = false; const tell = async (lines, first) => { telling = true; try { await say(lines, first); } finally { telling = false; hurry = false; } };
-  const skip = e => { if (telling && !e.target.closest('.bar,.again,.reply,.act')) hurry = true; };
+  let telling = false, gap = false; const tell = async (lines, first) => { telling = true; try { await say(lines, first); } finally { telling = false; hurry = false; } };
+  const skip = e => { if ((telling || gap) && !e.target.closest('.bar,.again,.reply,.act')) hurry = true; };
   app.node.addEventListener('pointerdown', skip, true); app.leave(() => app.node.removeEventListener('pointerdown', skip, true));
   const replies = L => talk.offer(...L.map(([t, f]) => [t, f, 'next', 'reply']));
 
@@ -87,7 +87,7 @@ export function trip(app, arg) {
         const c = new Chess(board.game.fen()), r = c.move(uci(m)); at = m.to; if (board.hero === m.from) board.hero = m.to; board.arrows = []; board.set(myTurn(c.fen()), r, true); left--; todo(b, n > 1 ? ` ${n - left}/${n}` : '');
         if (left) return again(); board.onMove = null; wait(calm.matches ? 100 : 450).then(() => alive() && fin());
       };
-      board.onMiss = k => { hush(); wrong(RULE[k]); }; again(); now = {move: () => at, hint: RULE[board.game.get(at).type]}; return;
+      board.onMiss = k => { hush(); wrong(RULE[k]); queueMicrotask(() => now && again()); }; again(); now = {move: () => at, hint: RULE[board.game.get(at).type]}; return;
     }
     if (b.go) {
       let i = 0; const aim = () => { board.goal = b.go[i][1]; board.draw(); }, from = () => b.go[i][0];
@@ -141,7 +141,7 @@ export function trip(app, arg) {
     for (; spot.b < B.length; spot.b++) {
       const b = scene = B[spot.b]; free(); place(b); todo(b, b.roam?.[1] > 1 ? ` 0/${b.roam[1]}` : ''); now = null; if (!b.f) board.draw();
       await tell(b.s); if (!alive()) return; const back = await task(b); if (!alive()) return;
-      head(ch, (spot.b + 1) / B.length); const L = [...back || [], ...b.ok || []]; if (L.length) { await tell(L); if (!alive()) return; await pause(speaks() ? L.at(-1)[1].length * 150 : 700 + L.at(-1)[1].length * 30); }
+      head(ch, (spot.b + 1) / B.length); const L = [...back || [], ...b.ok || []]; if (L.length) { await tell(L); if (!alive()) return; gap = true; await pause(speaks() ? L.at(-1)[1].length * 150 : 700 + L.at(-1)[1].length * 30); gap = hurry = false; }
       if (!alive()) return;
     }
     scene = {s: []}; app.status('');
