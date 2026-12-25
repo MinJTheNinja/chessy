@@ -29,9 +29,11 @@ export async function currentUser(req) {
   const r = await query('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = $1 AND s.expires_at > NOW()', [sha(token)]);
   return r.rows[0] || null;
 }
-export async function openSession(userId) {
+// 비밀번호를 확인하는 사이에 그 비밀번호가 무효가 됐으면 세션을 열지 않는다
+export async function openSession(user) {
   const token = crypto.randomBytes(24).toString('hex');
-  await query('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)', [sha(token), userId, new Date(Date.now() + TTL)]);
+  const r = await query('INSERT INTO sessions (token_hash, user_id, expires_at) SELECT $1, id, $3 FROM users WHERE id = $2 AND password_hash IS NOT DISTINCT FROM $4', [sha(token), user.id, new Date(Date.now() + TTL), user.password_hash]);
+  if (!r.rowCount) throw new AuthError(401, '로그인하지 못했어요. 다시 시도해 주세요.');
   return token;
 }
 export const closeSession = req => query('DELETE FROM sessions WHERE token_hash = $1', [sha(readCookie(req))]);
@@ -83,11 +85,19 @@ export async function verifyGoogle(credential, keySet) {
   if (!['accounts.google.com', 'https://accounts.google.com'].includes(body.iss) || body.aud !== config.googleClientId || !(body.exp * 1000 > Date.now()) || !body.email || body.email_verified !== true) throw bad();
   return {email: String(body.email).toLowerCase(), name: String(body.name || body.email.split('@')[0]).slice(0, 40), sub: String(body.sub), picture: String(body.picture || '')};
 }
-export async function google({credential}) {
-  const g = await verifyGoogle(credential);
-  const user = await byEmail(g.email) || await insert({...g, provider: 'google'}) || await byEmail(g.email);
-  if (!user.google_sub) await query('UPDATE users SET google_sub = $2, updated_at = NOW() WHERE id = $1', [user.id, g.sub]).catch(e => { if (e.code !== '23505') throw e; });
-  return user;
+/* 가입할 때 이메일을 확인하지 않으므로, 비밀번호만 있는 계정은 이메일 주인이 만든 것인지 알 수 없다.
+   이메일 주인이 Google로 처음 들어오면 전에 정한 비밀번호와 열려 있던 로그인을 모두 무효로 한다.
+   password_hash는 NOT NULL이라 옛 사이트의 Google 회원과 똑같이 빈 문자열로 둔다. 학습 기록은 그대로 남는다 */
+export async function google({credential}, keySet) {
+  const g = await verifyGoogle(credential, keySet);
+  const user = (await query('SELECT * FROM users WHERE google_sub = $1', [g.sub])).rows[0] || await byEmail(g.email) || await insert({...g, provider: 'google'}) || await byEmail(g.email);
+  if (user.google_sub === g.sub) return user;
+  if (user.google_sub) throw new AuthError(409, '이 이메일은 다른 Google 계정과 연결돼 있어요. 처음 연결한 Google 계정으로 로그인해 주세요.');
+  const r = await query(`WITH u AS (UPDATE users SET google_sub = $2, password_hash = '', auth_provider = 'google', updated_at = NOW()
+      WHERE id = $1 AND COALESCE(google_sub, '') = '' RETURNING *), s AS (DELETE FROM sessions WHERE user_id IN (SELECT id FROM u))
+    SELECT * FROM u`, [user.id, g.sub]);
+  if (!r.rows[0]) return google({credential}, keySet); // 같은 순간에 다른 창에서 먼저 연결했다
+  return Object.assign(r.rows[0], {linked: Boolean(user.password_hash)});
 }
 export const remove = id => query('DELETE FROM users WHERE id = $1', [id]);
 

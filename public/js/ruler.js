@@ -3,7 +3,7 @@ import {el} from './ui.js';
 import {eloWords} from './words.js';
 const NS = 'http://www.w3.org/2000/svg';
 const snap = (v, step) => Math.round(v / step) * step, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-function slider(node, {get, set, step}) {
+export function slider(node, {get, set, step}) {
   node.tabIndex = 0; node.setAttribute('role', 'slider');
   node.addEventListener('keydown', e => {
     const d = {ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 4, PageDown: -4}[e.key];
@@ -33,18 +33,21 @@ export function ruler({min, max, value, label, onchange, step = 50}) {
 
 /* 폰은 지금의 나, 퀸은 목표. 한 줄 위에서 둘을 끈다 */
 export function journey({min = 400, max = 2400, elo, goal, onchange, step = 50}) {
-  let at = {elo, goal}; const line = el('div', {className: 'journey'}), fill = el('i'), out = el('p', {className: 'journey-says', aria: {live: 'polite'}});
-  const pct = v => (v - min) / (max - min) * 100;
+  let at = {elo, goal}, lo = min, hi = max; const line = el('div', {className: 'journey'}), fill = el('i'), ticks = el('div', {className: 'ticks'}), out = el('p', {className: 'journey-says', aria: {live: 'polite'}});
+  const pct = v => (v - lo) / (hi - lo) * 100;
+  // 두 말 둘레만 크게 보여 준다. 끄는 동안에는 그대로 두고 손을 떼면 다시 맞춘다
+  const zoom = () => { lo = Math.max(min, Math.floor((at.elo - 200) / 200) * 200); hi = clamp(Math.max(Math.ceil((at.goal + 300) / 200) * 200, lo + 800), 0, max); lo = Math.max(min, Math.min(lo, hi - 800));
+    const T = []; for (let v = lo; v <= hi; v += 200) T.push(el('i', {style: `left:${pct(v)}%`}, v === lo || v === hi ? el('small', {textContent: v}) : '')); ticks.replaceChildren(...T); };
   const make = (key, src, label) => { const b = el('div', {className: 'walker ' + key}, el('img', {src: `/img/${src}.webp`, alt: '', draggable: false}), el('b'));
     slider(b, {get: () => at[key], set: v => set(key, v), step});
     b.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); b.focus({preventScroll: true}); b.setPointerCapture(e.pointerId);
-      const mv = e => { const r = line.getBoundingClientRect(); set(key, min + (e.clientX - r.left) / r.width * (max - min)); };
-      const up = () => { b.removeEventListener('pointermove', mv); b.removeEventListener('pointerup', up); b.removeEventListener('pointercancel', up); };
+      const mv = e => { const r = line.getBoundingClientRect(); set(key, lo + clamp((e.clientX - r.left) / r.width, 0, 1) * (hi - lo), true); };
+      const up = () => { b.removeEventListener('pointermove', mv); b.removeEventListener('pointerup', up); b.removeEventListener('pointercancel', up); zoom(); show(); };
       b.addEventListener('pointermove', mv); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); });
     b.label = label; return b; };
   const a = make('elo', 'han', '지금 내 Elo'), z = make('goal', 'hanq', '목표 Elo');
   const show = () => { for (const [b, k] of [[a, 'elo'], [z, 'goal']]) { b.style.left = pct(at[k]) + '%'; b.querySelector('b').textContent = at[k]; describe(b, at[k], min, max, b.label); }
-    line.classList.toggle('near', at.goal - at.elo < 450); fill.style.cssText = `left:${pct(at.elo)}%;width:${pct(at.goal) - pct(at.elo)}%`; out.textContent = `지금은 ${eloWords(at.elo)}, 목표는 ${eloWords(at.goal)}예요.`.replace('급예요', '급이에요'); };
-  const set = (k, v) => { v = snap(v, step); if (k === 'elo') { at.elo = clamp(v, min, max - 100); at.goal = Math.max(at.goal, at.elo + 100); } else { at.goal = clamp(v, min + 100, max); at.elo = Math.min(at.elo, at.goal - 100); } onchange({...at}); show(); };
-  line.append(fill, a, z); show(); return el('div', {}, line, out);
+    line.classList.toggle('near', at.goal - at.elo < 200); fill.style.cssText = `left:${pct(at.elo)}%;width:${pct(at.goal) - pct(at.elo)}%`; const [x, y] = [at.elo, at.goal].map(eloWords); out.textContent = (x === y ? `지금은 ${x}예요. 같은 단계 안에서 ${at.goal - at.elo}만큼 올라가요.` : `지금은 ${x}, 목표는 ${y}예요.`).replace('급예요', '급이에요'); };
+  const set = (k, v, held) => { v = snap(v, step); if (k === 'elo') { at.elo = clamp(v, min, max - 100); at.goal = Math.max(at.goal, at.elo + 100); } else { at.goal = clamp(v, min + 100, max); at.elo = Math.min(at.elo, at.goal - 100); } onchange({...at}); if (!held) zoom(); show(); };
+  line.append(ticks, fill, a, z); zoom(); show(); return el('div', {}, line, out);
 }

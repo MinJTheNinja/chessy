@@ -42,5 +42,17 @@ export function prepare() {
   if (!pool) return Promise.resolve();
   return ready ??= pool.query(SCHEMA).catch(e => { ready = null; throw e; });
 }
-export async function query(text, values) { await prepare(); return pool.query(text, values); }
-export async function healthy() { if (pool) await query('SELECT 1'); }
+/* DB가 끊기면 몇 초 동안은 기다리지 않고 바로 실패로 답한다. 그동안에도 대국, 퍼즐, 코치는 돌아간다 */
+export class DbDown extends Error { constructor(cause) { super('database unavailable: ' + (cause?.message || 'waiting')); this.status = 503; this.say = '기록 저장소에 잠깐 연결되지 않아요. 잠시 뒤 다시 해 주세요.'; } }
+const lost = e => !e.code || !/^[0-9A-Z]{5}$/.test(e.code) || /^(08|57P|53300)/.test(e.code) || e.code === 'EPIPE';
+let downUntil = 0;
+export async function query(text, values) {
+  if (Date.now() < downUntil) throw new DbDown();
+  try { await prepare(); return await pool.query(text, values); }
+  catch (e) { if (!lost(e)) throw e; downUntil = Date.now() + 3000; throw new DbDown(e); }
+}
+// 'none' DB 없이 돌리는 중, 'ok', 'down'
+export async function status() {
+  if (!pool) return 'none'; let t;
+  try { await Promise.race([query('SELECT 1'), new Promise((_, no) => { t = setTimeout(() => no(new Error('slow')), 2000); })]); return 'ok'; } catch { return 'down'; } finally { clearTimeout(t); }
+}

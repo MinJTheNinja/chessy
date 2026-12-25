@@ -8,7 +8,9 @@ export const HABITS = ['상대 응수', '잡을 기물', '킹 안전', '전개',
 export const stripHabit = t => t.replace(/\n?\s*유형\s*:?.*$/s, '').replace(/[*#]/g, '').trim();
 export const readHabit = t => HABITS.find(h => t.match(/유형\s*:\s*(.+)/)?.[1].includes(h)) || '';
 
-const text = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+// 이모지 가운데가 잘려도 깨진 글자가 남지 않게 한다
+const whole = t => t.toWellFormed ? t.toWellFormed().replace(/\uFFFD$/, '') : t;
+const text = (v, n) => whole(String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n));
 const num = (v, lo, hi) => Number.isFinite(+v) ? Math.max(lo, Math.min(hi, Math.round(+v))) : null;
 const theme = k => THEMES[k] ? k : '';
 
@@ -24,10 +26,19 @@ const TALK = `${VOICE}
 
 const SCENE = {
   game: () => '컴퓨터와 두는 대국 중입니다.',
-  review: b => `이미 끝난 수를 복습하는 중이고, 추천 수 ${b}는 화면에 보입니다.`,
+  review: (b, shown) => shown === false ? '이미 끝난 대국을 복습하는 중입니다. 추천 수는 아직 화면에 보여 주지 않았으니 먼저 말하지 말고, 살펴볼 방향만 알려 주세요.' : `이미 끝난 수를 복습하는 중이고, 추천 수 ${b}는 화면에 보입니다.`,
   puzzle: () => '전술 퍼즐을 푸는 중입니다. 정답 수를 바로 말하지 말고 방향만 알려 주세요.',
   opera: () => '1858년 파리의 오페라 게임입니다. 모피가 실제로 둔 수는 화면이 따로 보여 주니 먼저 말하지 말고, 살펴볼 방향을 알려 주세요.',
+  basics: () => '기초 엔드게임을 컴퓨터와 끝까지 두는 연습 중입니다. 정답 수보다 원리(킹 활용, 상자 줄이기, 마주 서기, 스테일메이트 피하기)를 말해 주세요.',
 };
+// 내 차례에 묻는 질문이면, 방금 둔 수와 상대의 응수가 지금 국면으로 이어지는지 확인한 뒤에만 알려 준다
+function before(last, now) {
+  try {
+    const c = new Chess(text(last.fen, 100)), u = String(last.u), m = c.move({from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4]}), board = f => f.split(' ').slice(0, 2).join(' ');
+    const r = c.moves({verbose: true}).find(r => board(r.after) === board(now));
+    return r ? `학생이 방금 둔 수: ${m.san} (${say(m)}). 그 뒤 상대가 ${r.san} (${say(r)})를 둬서 지금 국면이 됐습니다. 질문은 지금 국면에 대한 것일 가능성이 큽니다.` : '';
+  } catch { return ''; }
+}
 
 function talk(b) {
   const c = new Chess(text(b.fen, 100)), fen = c.fen();
@@ -41,7 +52,8 @@ function talk(b) {
   facts.push('엔진 추천:', ...top.map((l, i) => `${i + 1}. ${l.moves.join(' ')} (${scoreText(l)})`));
   if (theme(b.theme) && b.theme !== 'plan') facts.push(`자동 분류(틀릴 수 있음): ${b.theme_kind === "allowed" ? '학생의 수가 상대에게 허용한 전술' : '학생이 놓친 전술'}은 ${THEMES[b.theme].name}`);
   const elo = num(b.elo, 100, 3200); if (elo) facts.push(`학생의 Elo: 약 ${elo}`);
-  facts.push((SCENE[b.scene] || SCENE.game)(top[0].moves[0]));
+  facts.push((SCENE[b.scene] || SCENE.game)(top[0].moves[0], b.shown));
+  const ago = !b.u && b.last ? before(b.last, fen) : ''; if (ago) facts.push(ago);
   const turns = (Array.isArray(b.turns) ? b.turns : []).slice(-11).map(t => ({role: t.role === 'assistant' ? 'assistant' : 'user', content: text(t.content, 700)})).filter(t => t.content);
   while (turns.length && turns[0].role !== 'user') turns.shift();
   if (turns.at(-1)?.role !== 'user') throw new Error('no question');

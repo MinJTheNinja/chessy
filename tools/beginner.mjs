@@ -17,7 +17,7 @@ while (Date.now() < end) {
       if ((L[0].mate === 1 && L[1].mate !== 1) || (['hanging', 'fork'].includes(k) && gap > 220 && Math.abs(L[1].cp) < 700 && L[0].cp > 150)) {
         const D = await go(fen, 13, 3), kk = D[0].mate === 1 ? 'mate' : motif(fen, D[0].pv), m = new Chess(fen).move(D[0].pv[0]);
         if (D[0].pv[0] === L[0].pv[0] && kk === k && (k === 'mate' ? D[1].mate !== 1 : D[0].cp - D[1].cp > 200 && D[0].cp < 9000)) {
-          const quiet = new Chess(fen).board().flat().filter(Boolean).length, kd = k === 'mate' && new Chess(fen).board().flat().find(p => p?.type === 'k' && p.color !== m.color).square[1] === (m.color === 'w' ? '8' : '1') && 'rq'.includes(m.piece) && m.to[1] === (m.color === 'w' ? '8' : '1') ? 'backRank' : k;
+          const quiet = new Chess(fen).board().flat().filter(Boolean).length, kd = k === 'mate' && motif(fen, D[0].pv) === 'backRank' ? 'backRank' : k;
           const r = k === 'fork' ? 700 + quiet * 8 : k === 'mate' ? 450 + quiet * 10 : 400 + quiet * 6 + (V[m.captured] < 5 ? 60 : 0);
           out.push({k: kd, id: `em${seed}${(n++).toString(36)}`, fen: prev.fen, moves: `${prev.u} ${D[0].pv[0]}`, r}); break; } } }
     const u = sampleMove(L, .35); prev = {fen, u}; c.move({from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4]}); } }

@@ -42,6 +42,17 @@ Upstash Redis, Metered TURN, NVIDIA 번역은 새 사이트가 쓰지 않는다.
 
 AI 코치는 하루 사용량을 제한한다. `COACH_DAILY_GUEST`(기본 10), `COACH_DAILY_USER`(60), `COACH_DAILY_TOTAL`(1500)로 바꾼다. Anthropic Console에서도 월 한도를 걸어 둔다. 기본 모델 `claude-opus-5-6`은 30일 데이터 보관이 필요하고, `COACH_MODEL`로 바꿀 수 있다.
 
+이메일 확인 없이 가입할 수 있어서, 손님과 가입한 지 하루가 안 된 비밀번호 계정은 따로 센다. `COACH_DAILY_NEW`(20), 한 인터넷 주소에서 함께 쓰는 `COACH_DAILY_PLACE`(300), 전체의 70%까지. 한 주소의 하루 가입은 `SIGNUP_DAILY_PLACE`(40). 학교나 행사장에서 여러 명이 쓰는 날에는 뒤의 두 값을 늘린다. 목소리는 코치가 방금 한 말과 화면 코드에 있는 낱말로 된 대사만 읽는다(`server/voice.js`).
+
+## 상태 확인
+
+- `/api/health`: 서버가 살아 있으면 200. DB가 끊겨도 화면, 대국, 코치는 돌아가므로 `db: "down"`만 표시한다. Render가 이 주소를 본다.
+- `/api/ready`: DB까지 되는지. 끊기면 503. 알림을 걸 때는 이쪽을 본다.
+
+## 화면 파일
+
+빌드 단계는 없다. 운영(`NODE_ENV=production`)에서는 서버가 켜질 때 파일 내용으로 버전을 만들어 `/v/<버전>/js/...`로 내주고 1년 동안 저장하게 한다. 파일을 고쳐서 배포하면 주소가 저절로 바뀐다. 글꼴은 화면에 쓰인 글자를 첫 조각에 모아 두었다. 문구를 많이 바꿨으면 `tools/build-fonts.py`를 다시 돌린다(안 돌려도 빠진 글자는 다른 조각에서 받는다).
+
 ## 상대의 Elo
 
 `public/js/curve.js`가 정한 Elo를 두는 방식으로 바꾼다. 컴퓨터끼리 1,300판쯤 두게 해서 맞춘 추정값이라 Chess.com 점수와는 다를 수 있다. 다시 재려면 `node tools/match.mjs b800 b1000 20`.

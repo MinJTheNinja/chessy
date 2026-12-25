@@ -1,18 +1,52 @@
 import {el, h, p, act} from '../ui.js';
-import {S, connect, disconnect} from '../state.js';
+import {S, connect, flush, forget} from '../state.js';
 
-const post = async (path, body = {}) => { const r = await fetch(path, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)}), d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || '잠시 문제가 생겼어요. 다시 해 주세요.'); return d; };
+async function post(path, body = {}) {
+  let r; try { r = await fetch(path, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)}); } catch { throw new Error('인터넷에 연결되지 않았어요. 연결을 확인하고 다시 해 주세요.'); }
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || '잠시 문제가 생겼어요. 다시 해 주세요.'); return d;
+}
+const alertLine = () => p('', 'small error'), mailHint = 'Google로 로그인한 적이 있는 계정은 위의 Google 버튼으로 들어와 주세요.';
+
+function mine(app, page, says) {
+  let left = false; // 저장하지 못한 기록이 있다고 이미 알렸다
+  const google = app.user.google;
+  const out = act('로그아웃', async () => {
+    says.textContent = '';
+    const kept = await flush(); if (!page.isConnected) return;
+    if (!kept && !left) { left = true; says.textContent = '아직 계정에 저장하지 못한 기록이 있어요. 인터넷이 연결되면 다시 로그아웃해 주세요. 지금 로그아웃하면 그 기록은 이 브라우저에서 지워져요.'; out.lastChild.textContent = '저장하지 않고 로그아웃'; return; }
+    try { await post('/api/auth/logout'); } catch (e) { says.textContent = e.message; return; } // 실제로 로그아웃된 뒤에만 이 브라우저의 기록을 비운다
+    forget(); app.user = null; app.header(); app.go('home');
+  });
+  const mail = el('input', {id: 'confirm-mail', type: 'email', className: 'field', autocomplete: 'off', aria: {label: '확인을 위해 이메일 쓰기'}, placeholder: app.user.email});
+  const gone = el('div', {hidden: true}, p('계정과 모든 학습 기록이 지워지고 되돌릴 수 없어요. 계속하려면 가입한 이메일을 써 주세요.'), mail,
+    act('계정 지우기', async () => { try { await post('/api/auth/delete', {confirm: mail.value.trim()}); forget(); app.user = null; app.header(); app.go('home'); } catch (e) { says.textContent = e.message; } }, 'trash'));
+  page.append(h(1, `${app.user.name} 님`), p(`${app.user.email}${google ? ' Google 계정으' : '으'}로 로그인했어요. 코치 노트와 학습 플랜이 이 계정에 저장돼서 다른 기기에서도 이어 할 수 있어요.`),
+    out, act('계정을 지우고 싶어요', () => { gone.hidden = !gone.hidden; }, 'trash', 'quiet'), gone, says);
+}
+
 let joining = false;
 export default app => {
-  const page = el('div', {className: 'narrow'}), says = p('', 'small error'); says.setAttribute('role', 'alert');
-  const enter = async (path, body) => { says.textContent = ''; try { const {user} = await post(path, body); app.user = user; await connect(user).catch(() => {}); app.header(); app.go(S.plan || S.notes.length ? 'home' : 'plan'); } catch (e) { says.textContent = e.message; } };
-  if (app.user) { let sure = false; const mail = el('input', {id: 'confirm-mail', type: 'email', className: 'field', autocomplete: 'off', aria: {label: '확인을 위해 이메일 쓰기'}, placeholder: app.user.email}), gone = el('div', {hidden: true}, p('계정과 모든 학습 기록이 지워지고 되돌릴 수 없어요. 계속하려면 가입한 이메일을 써 주세요.'), mail, act('계정 지우기', async () => { try { await post('/api/auth/delete', {confirm: mail.value.trim()}); app.user = null; await disconnect(); app.header(); app.go('home'); } catch (e) { says.textContent = e.message; } }, 'trash'));
-    page.append(h(1, `${app.user.name} 님`), p(`${app.user.email}로 로그인했어요. 코치 노트와 학습 플랜이 이 계정에 저장돼서 다른 기기에서도 이어 할 수 있어요.`), act('로그아웃', async () => { await disconnect(); await post('/api/auth/logout').catch(() => {}); app.user = null; app.header(); app.go('home'); }, 'next'), act('계정을 지우고 싶어요', () => { gone.hidden = !gone.hidden; }, 'trash', 'quiet'), gone, says); return [page]; }
+  const page = el('div', {className: 'narrow'}), says = alertLine(); says.setAttribute('role', 'alert');
+  if (app.user) { mine(app, page, says); return [page]; }
+  if (app.known === 'wait') { page.append(h(1, '로그인'), p('로그인 상태를 확인하고 있어요.')); return [page]; }
+  if (app.known === 'fail') { page.append(h(1, '로그인'), p('지금은 로그인을 확인하지 못했어요. 기록은 이 브라우저에 안전하게 남아 있어요.'), act('다시 확인하기', () => { app.known = 'wait'; app.render(); app.hello(); }, 'redo')); return [page]; }
   if (!app.server.accounts) { page.append(h(1, '로그인'), p('이 화면에서는 로그인을 쓸 수 없어요. 기록은 이 브라우저에 저장돼요.')); return [page]; }
+  const canGoogle = Boolean(app.server.googleClientId);
+  const enter = async (path, body) => {
+    says.textContent = '';
+    try {
+      const {user, linked} = await post(path, body); app.user = user; await connect(user); app.header(); app.go(S.plan || S.notes.length ? 'home' : 'plan');
+      if (linked) app.flash('이제 이 계정은 Google로 로그인해요. 예전 비밀번호는 더 쓰지 않아도 돼요.');
+    } catch (e) { says.textContent = e.message + (canGoogle && path.endsWith('/login') && /비밀번호가 맞지/.test(e.message) ? ' ' + mailHint : ''); }
+  };
   const field = (id, label, type, auto, extra = {}) => el('label', {htmlFor: id}, el('span', {textContent: label}), el('input', {id, name: id, type, autocomplete: auto, required: true, className: 'field', ...extra}));
-  const form = el('form', {onsubmit: e => { e.preventDefault(); const d = Object.fromEntries(new FormData(form)); enter(joining ? '/api/auth/signup' : '/api/auth/login', d); }}, joining && field('name', '이름', 'text', 'nickname', {maxLength: 40}), field('email', '이메일', 'email', 'email'), field('password', '비밀번호', 'password', joining ? 'new-password' : 'current-password', joining ? {minLength: 8} : {}), says, el('button', {className: 'main', textContent: joining ? '가입하기' : '로그인'}));
-  const g = el('div', {className: 'google'}); page.append(h(1, joining ? '가입하기' : '로그인'), p('기존 EasyMate 회원은 쓰던 계정 그대로 로그인하면 돼요.'), g, form, act(joining ? '이미 계정이 있어요' : '처음이에요. 가입할게요', () => { joining = !joining; app.render(); }, 'user', 'quiet'));
-  if (app.server.googleClientId) googleButton(g, app.server.googleClientId, credential => enter('/api/auth/google', {credential})); return [page];
+  const form = el('form', {onsubmit: e => { e.preventDefault(); const d = Object.fromEntries(new FormData(form)); enter(joining ? '/api/auth/signup' : '/api/auth/login', d); }},
+    joining && field('name', '이름', 'text', 'nickname', {maxLength: 40}), field('email', '이메일', 'email', 'email'), field('password', '비밀번호', 'password', joining ? 'new-password' : 'current-password', joining ? {minLength: 8} : {}),
+    says, el('button', {className: 'main', textContent: joining ? '가입하기' : '로그인'}));
+  const g = el('div', {className: 'google'});
+  page.append(h(1, joining ? '가입하기' : '로그인'), p(`기존 EasyMate 회원은 쓰던 계정 그대로 로그인하면 돼요.${canGoogle ? ' Google로 한 번 들어온 계정은 다음부터도 Google로 로그인해요.' : ''}`), g, form,
+    act(joining ? '이미 계정이 있어요' : '처음이에요. 가입할게요', () => { joining = !joining; app.render(); }, 'user', 'quiet'));
+  if (canGoogle) googleButton(g, app.server.googleClientId, credential => enter('/api/auth/google', {credential})); return [page];
 };
 let script;
 function googleButton(node, client_id, done) {

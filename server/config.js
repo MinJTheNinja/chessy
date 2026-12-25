@@ -20,6 +20,9 @@ export const config = {
   // 하루 사용 한도. 비용이 예상 밖으로 커지는 것을 막는다.
   coachPerGuest: Number(env.COACH_DAILY_GUEST || 10),
   coachPerUser: Number(env.COACH_DAILY_USER || 60),
+  coachPerNew: Number(env.COACH_DAILY_NEW || 20), // 가입한 지 하루가 안 된 비밀번호 계정
+  coachPerPlace: Number(env.COACH_DAILY_PLACE || 300), // 한 인터넷 주소에서 손님과 새 계정이 함께 쓰는 몫
+  signupsPerPlace: Number(env.SIGNUP_DAILY_PLACE || 40), // 학교나 행사장은 여러 명이 한 주소를 쓴다
   coachTotal: Number(env.COACH_DAILY_TOTAL || 1500),
   elevenKey: env.ELEVENLABS_API_KEY || '',
   elevenVoice: env.ELEVENLABS_VOICE_ID || '',

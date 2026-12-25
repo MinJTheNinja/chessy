@@ -1,57 +1,124 @@
 // 코치와의 대화. 화면 오른쪽에 늘 있고, 언제든 말하거나 쓸 수 있다.
-import {el, icon, act, img} from './ui.js';
+import {Chess} from '../vendor/chess.js';
+import {el, icon, act, img, p as para} from './ui.js';
 import {S} from './state.js';
-import {facts, analyse} from './engine.js';
-import {note} from './notes.js';
+import {facts, look} from './engine.js';
+import {note, phrase} from './notes.js';
 import {uci} from './tactics.js';
-import {say, themeName, josa} from './words.js';
+import {doing, josa} from './words.js';
 import {stripHabit, readHabit} from './prompt.js';
 import {voice, hush, listen, canListen, askCoach, caps, host} from './voice.js';
+import {board} from './board.js';
+import {readMove, narrow, readBoard} from './moves.js';
+
+const QUIET = 14_000; // 이만큼 새 글자가 없으면 기다리지 않고 엔진 설명으로 넘어간다
+// 묻는 말인지, 방금 둔 수의 이유인지. 헷갈리면 질문으로 보고 노트에 남기지 않는다
+const ASKS = /[?？]|(왜|뭐|무엇|무슨|어디|어떻게|어떤|어느|언제|누가|얼마|알려|가르쳐|설명해|추천|힌트|도와|모르겠|할까|될까|인가|건가|나요|까요|가요$|해야|하죠)/;
+const REASON = /(서요?|려고(요|했어요|둔.*)?|니까요?|때문(에|이에요|이야)?(요)?|싶었?(어요?|거든요?|음)?|거든요?|노렸(어요?)?|노리려고요?|위해서?(요)?|하려(고|던).*|라서요?|봤어요|같아서요?|좋아 보여서요?)[.!~ ]*$/;
+export const isQuestion = t => ASKS.test(t) && !REASON.test(t.trim());
+export const isReason = t => REASON.test(t.trim()) && !/[?？]/.test(t);
+const cut = (t, n) => [...t].slice(0, n).join(''); // 이모지를 반으로 자르지 않는다
 
 export class Talk {
   constructor() {
-    this.head = el('div', {className: 'talk-head'}); this.log = el('div', {className: 'log', aria: {live: 'polite'}}); this.ways = el('div', {className: 'ways'});
-    this.input = el('textarea', {rows: 1, id: 'say', aria: {label: '코치에게 말하기'}, oninput: () => this.fit(), onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); this.submit(); } }});
+    this.head = el('div', {className: 'talk-head'}); this.log = el('div', {className: 'log', tabIndex: 0, aria: {role: 'group', label: '나눈 말'}}); this.ways = el('div', {className: 'ways'}); this.live = el('div', {className: 'sr', aria: {live: 'polite'}});
+    this.input = el('textarea', {rows: 1, id: 'say', autocomplete: 'off', enterKeyHint: 'send', aria: {label: '코치에게 말하기. 나이트 f3처럼 수를 말해도 돼요'}, oninput: () => this.fit(), onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); this.submit(); } }});
     this.mic = el('button', {type: 'button', className: 'mic', onclick: () => this.listen(), aria: {label: '말하기'}}, icon('mic')); this.go = el('button', {type: 'submit', className: 'mic send', hidden: true, aria: {label: '보내기'}}, icon('send'));
     this.bar = el('form', {className: 'bar', onsubmit: e => { e.preventDefault(); this.submit(); }}, this.input, this.mic, this.go);
-    this.node = el('section', {className: 'talk', aria: {label: '코치와 대화'}}, this.head, this.log, this.ways, this.bar); this.id = 0; this.clear();
+    this.node = el('section', {className: 'talk', aria: {label: '코치와 대화'}}, this.head, this.log, this.ways, this.bar, this.live); this.id = 0; this.clear(); this.watch();
   }
-  clear() { this.stop(); this.turns = []; this.topic = null; this.log.replaceChildren(); this.ways.replaceChildren(); this.head.replaceChildren(); this.input.value = ''; this.ask('', false); this.fit(); }
-  stop() { this.id++; this.abort?.abort(); this.abort = null; const s = this.stopEar; this.stopEar = null; if (s) { this.deaf = true; s(); this.deaf = false; } this.mic.classList.remove('on'); hush(); }
+  /* 휴대폰 자판이 열리면 보이는 높이에 맞춰 화면을 줄인다 */
+  watch() {
+    const v = window.visualViewport, root = document.documentElement; if (!v) return;
+    const fit = () => {
+      const typing = document.activeElement === this.input && v.scale < 1.05 && innerWidth <= 900 && v.height < screen.height * .72 && v.height < 620;
+      root.classList.toggle('typing', typing && innerWidth < innerHeight * 1.6);
+      if (v.scale < 1.05 && Math.abs(innerHeight - v.height) > 40) { root.style.setProperty('--vh', v.height + 'px'); if (this.node.isConnected) scrollTo(0, 0); } else root.style.removeProperty('--vh');
+      if (typing) this.down();
+    };
+    for (const e of ['resize', 'scroll']) v.addEventListener(e, fit); this.input.addEventListener('focus', () => setTimeout(fit, 250)); this.input.addEventListener('blur', () => setTimeout(fit, 80));
+  }
+  clear() { this.stop(); this.turns = []; this.topic = this.many = null; this.log.replaceChildren(); this.ways.replaceChildren(); this.head.replaceChildren(); this.live.replaceChildren(); this.input.value = ''; this.ask('', false); this.fit(); }
+  deafen() { const s = this.stopEar; this.stopEar = null; if (s) { this.deaf = true; s(); this.deaf = false; } this.mic.classList.remove('on'); }
+  stop() {
+    this.id++; this.abort?.abort(); this.abort = null; this.deafen(); hush();
+    for (const l of this.log.querySelectorAll('.thinking')) l.remove(); // 끊긴 '생각 중' 줄을 남기지 않는다
+  }
   ask(hint, on = true) { this.hint = this.input.placeholder = hint; this.bar.hidden = !on; if (on) this.fit(); }
   fit() { const t = this.input; t.style.height = 'auto'; if (t.scrollHeight) t.style.height = Math.min(t.scrollHeight, 140) + 'px'; const has = Boolean(t.value.trim()); this.go.hidden = !has; this.mic.hidden = has || !canListen(); if (!has && !canListen()) this.go.hidden = false; }
-  down() { requestAnimationFrame(() => { this.log.scrollTop = this.log.scrollHeight; }); }
+  /* 맨 아래로. 새 말이 길면 그 첫 줄이 보이는 데서 멈춘다 */
+  down(line) { requestAnimationFrame(() => { const L = this.log, end = L.scrollHeight - L.clientHeight; L.scrollTop = line?.isConnected ? Math.min(end, line.offsetTop - 6) : end; }); }
+  tell(text) { this.live.append(para(text)); while (this.live.children.length > 3) this.live.firstChild.remove(); }
   /* 코치의 말. face면 한칸이가 함께 나온다 */
-  coach(text, {speak = true, face, more} = {}) { const s = el('p', {textContent: text}), l = el('div', {className: 'c-line' + (face ? ' face' : '')}, face && img(face, '', 'who'), s); this.log.append(l); if (speak) voice(text, more); this.down(); return s; }
-  you(text) { this.log.append(el('div', {className: 'u-line'}, el('p', {textContent: text}))); this.down(); }
-  put(...nodes) { this.log.append(...nodes.filter(Boolean)); this.down(); }
-  offer(...ways) { this.ways.replaceChildren(...ways.filter(Boolean).map(([t, f, i, c]) => act(t, f, i, c))); }
+  coach(text, {speak = true, face, more, quiet} = {}) {
+    const s = el('p', {textContent: text}), l = el('div', {className: 'c-line' + (face ? ' face' : '')}, face && img(face, '', 'who'), s); this.log.append(l);
+    if (speak) voice(text, more); if (!quiet) this.tell(text); this.down(l); return s;
+  }
+  you(text, hand) { if (hand) for (const x of this.log.querySelectorAll('.hand')) x.remove(); const l = el('div', {className: 'u-line' + (hand ? ' hand' : '')}, el('p', {textContent: text})); this.log.append(l); this.down(l); }
+  put(...nodes) { this.log.append(...nodes.filter(Boolean)); }
+  offer(...ways) {
+    const held = this.ways.contains(document.activeElement); this.ways.replaceChildren(...ways.filter(Boolean).map(([t, f, i, c]) => act(t, f, i, c)));
+    if (held) (this.ways.querySelector('button') || (this.bar.hidden ? this.log : this.input)).focus({preventScroll: true}); // 누른 선택이 사라져도 키보드 자리를 잃지 않게
+  }
   submit() { const t = this.input.value.trim(); if (!t) return this.input.focus(); this.input.value = ''; this.fit(); this.heard(t); }
   listen() {
     if (this.stopEar) return this.stopEar(); this.mic.classList.add('on'); this.mic.setAttribute('aria-label', '듣기 끝내기'); this.input.placeholder = '듣고 있어요. 떠오른 그대로 말해 주세요.';
     const off = () => { this.stopEar = null; this.mic.classList.remove('on'); this.mic.setAttribute('aria-label', '말하기'); this.input.placeholder = this.hint; this.input.value = ''; this.fit(); };
     this.stopEar = listen({part: t => { this.input.value = t; this.input.style.height = 'auto'; this.input.style.height = Math.min(this.input.scrollHeight, 140) + 'px'; }, end: t => { off(); if (this.deaf) return; if (t) this.heard(t); else this.input.placeholder = '잘 안 들렸어요. 다시 말하거나 글로 써 주세요.'; }, fail: m => { off(); this.input.placeholder = m; this.input.focus(); }});
   }
-  /* topic: {fen, m(없으면 아직 고르기 전), scene, src, after()} */
+  /* 말로 수를 두거나, 판을 읽거나, 떠 있는 선택을 고른다. 처리했으면 true */
+  hands(text) {
+    const bare = t => t.replace(/[\s.,!?'‘’]/g, ''), said = bare(text), way = said.length > 1 && [...this.ways.children].find(b => bare(b.textContent) === said || (said.length > 3 && bare(b.textContent).startsWith(said)));
+    if (way) { this.you(text); way.click(); return true; }
+    if (!board?.node.isConnected) return false;
+    const want = said.replace(/(좀)?(보여줘|줘|주세요|할래요?|할게요?|요)$/, ''), tool = want.length > 1 && [...board.node.parentNode.querySelectorAll('.toolbar button')].find(b => bare(b.getAttribute('aria-label') || b.textContent).endsWith(want));
+    if (tool) { this.you(text); tool.click(); return true; }
+    const read = readBoard(text, board.game, board.last, board.me || (board.flip ? 'b' : 'w')); if (read) { this.you(text); this.coach(read); return true; }
+    // 아직 둘 수 없을 때 말한 수는 '이유'로 저장하지 않는다
+    if (!board.onMove) { if (!board.trying || !readMove(text, new Chess(this.topic?.fen))) return false; this.you(text); this.coach('지금 고른 수를 둘지 먼저 정해 주세요. 다른 수를 찾아보겠다고 하면 다시 고를 수 있어요.'); return true; }
+    const one = this.many && narrow(text, this.many); this.many = null; const r = one ? {move: one} : readMove(text, board.game); if (!r) return false;
+    this.you(text, Boolean(r.move)); if (r.move) { board.done(r.move); return true; }
+    if (r.many) this.many = r.many; this.coach(r.ask || r.no); return true;
+  }
+  /* topic: {fen, m(없으면 아직 고르기 전), ask: 'why'|'question', last: {fen, m}(방금 둔 수), scene, src, gid, ply, after()} */
   about(topic) { this.topic = topic; this.turns = []; }
   async heard(text) {
-    this.you(text); const T = this.topic, id = ++this.id; if (!T) return; this.ways.replaceChildren(); this.abort?.abort(); this.abort = new AbortController(); hush();
-    const p = this.coach('판을 다시 보고 있어요.', {speak: false}); p.parentNode.classList.add('thinking'); let f, top;
-    try { if (T.m) { f = await facts(T.fen, T.m); top = f.top; } else top = await analyse(T.fen, {multi: 3}); } catch { p.textContent = '체스 엔진을 불러오지 못했어요. 새로고침한 뒤 다시 해 주세요.'; T.after?.(); return; }
-    if (id !== this.id) return; this.turns.push({role: 'user', content: text.slice(0, 700)});
-    const body = {kind: 'talk', fen: T.fen, scene: T.scene, elo: S.me.elo, top, turns: this.turns, ...(f ? {u: uci(T.m), mine: f.mine, grade: f.grade, theme: f.d.theme, theme_kind: f.d.kind} : {})};
-    let type = ''; const first = this.turns.length === 1;
-    const said = await this.stream(p, body, id); if (id !== this.id) return;
-    if (said.ok) { type = readHabit(said.raw); this.turns.push({role: 'assistant', content: said.text}); }
-    else { this.turns.pop(); const s = f ? `이 수는 ${f.grade}예요.${uci(f.best) === uci(T.m) ? '' : ` 엔진은 ${josa(say(f.best).split(',')[0], '을', '를')} 더 좋게 봐요.`}${f.d.theme && f.d.theme !== 'plan' ? ` ${f.d.kind === 'missed' ? '놓친' : '허용한'} 전술은 ${themeName(f.d.theme)}예요.` : ''}` : ''; p.textContent = [said.why || '지금은 코치와 이야기할 수 없어요.', s].filter(Boolean).join(' '); if (s) voice(s); }
-    if (f && first && T.src) note(T.fen, T.m, f, T.src, {why: text.slice(0, 300), type}); T.after?.(); this.down();
+    if (this.hands(text)) return;
+    let T = this.topic; this.you(text); if (!T) return;
+    // 코치가 이유를 물었거나, 내 차례에 방금 둔 수의 이유를 말했을 때만 '이유'로 본다
+    const back = !T.m && T.last && isReason(text); if (back) T = {...T, ...T.last, last: null, ask: 'why'};
+    const why = Boolean(T.m && T.src && T.ask === 'why' && !this.topic.told && !isQuestion(text)); if (why) this.topic.told = true;
+    this.abort?.abort(); for (const l of this.log.querySelectorAll('.thinking')) l.remove(); this.abort = new AbortController(); hush();
+    const id = ++this.id, turns = this.turns, s = this.coach('판을 다시 보고 있어요.', {speak: false, quiet: true}), line = s.parentNode; line.classList.add('thinking'); let f, top;
+    const keep = more => f && note(T.fen, T.m, f, T.src, {why: cut(text, 300), ...(T.gid ? {gid: T.gid, ply: T.ply} : {}), ...more});
+    try { if (T.m) { f = await facts(T.fen, T.m); top = f.top; if (why) keep(); } else top = await look(T.fen); }
+    catch { line.classList.remove('thinking'); s.textContent = '체스 엔진을 불러오지 못해서 지금은 판을 볼 수 없어요. 잠시 뒤 다시 말해 주세요.'; this.tell(s.textContent); return; }
+    if (id !== this.id) return; turns.push({role: 'user', content: cut(text, 700)});
+    const body = {kind: 'talk', fen: T.fen, scene: T.scene, elo: S.me.elo, top, turns, ...(T.shown === false ? {shown: false} : {}), ...(T.last && !T.m ? {last: {fen: T.last.fen, u: uci(T.last.m)}} : {}), ...(f ? {u: uci(T.m), mine: f.mine, grade: f.grade, theme: f.d.theme, theme_kind: f.d.kind} : {})};
+    const said = await this.stream(s, body, id); if (id !== this.id) return;
+    if (said.ok) { if (why) keep({type: readHabit(said.raw)}); turns.push({role: 'assistant', content: said.text}); this.tell(said.text); }
+    else {
+      turns.pop(); const own = this.plain(T, f);
+      if (said.part) s.textContent = `${said.part}\n여기서 연결이 끊겼어요. 다시 물어봐 주세요.`; else { s.textContent = [said.why || '지금은 코치와 이야기할 수 없어요.', own].filter(Boolean).join(' '); if (own) voice(own); }
+      this.tell(s.textContent);
+    }
+    if (this.topic === T && !this.ways.children.length) T.after?.(); this.down(line);
+  }
+  /* AI 없이 엔진 결과만으로 하는 말 */
+  plain(T, f) {
+    if (!f || T.shown === false) return ''; const best = doing(f.best), same = uci(f.best) === uci(T.m), theme = f.d.theme && f.d.theme !== 'plan';
+    return `이 수는 ${f.grade}예요.${same ? '' : ` 엔진은 ${josa(best, '을', '를')} 더 좋게 봐요.`}${theme && !same ? ` ${phrase({theme: f.d.theme, kind: f.d.kind, ans: []})}.` : ''}`;
   }
   /* 답을 받는 대로 보여 주고 문장마다 소리 내어 읽는다 */
   async stream(p, body, id = ++this.id) {
-    if (!caps.coach && !host.ask) { p.parentNode.classList.remove('thinking'); return {ok: false, why: 'AI 코치가 아직 연결되지 않아서 엔진 결과만 알려 드려요.'}; }
-    let spoken = 0, begun = false;
-    const flow = (raw, fin) => { const s = stripHabit(raw); if (!s) return; p.parentNode.classList.remove('thinking'); p.textContent = s; const r = s.slice(spoken), e = fin ? r.length : Math.max(...['. ', '? ', '! '].map(x => r.lastIndexOf(x))) + 1, part = r.slice(0, e).trim(); if (e > 0 && part) { spoken += e; voice(part, begun); begun = true; } this.down(); };
-    try { const raw = await askCoach(body, t => { if (id === this.id) flow(t); }, this.abort?.signal); if (id === this.id) flow(raw, true); return {ok: true, raw, text: stripHabit(raw) || '네.'}; }
-    catch (e) { p.parentNode.classList.remove('thinking'); return {ok: false, why: e.say}; }
+    const line = p.parentNode;
+    if (!caps.coach && !host.ask) { line.classList.remove('thinking'); return {ok: false, why: 'AI 코치가 아직 연결되지 않아서 엔진 결과만 알려 드려요.'}; }
+    let spoken = 0, begun = false, shown = '', timer, stuck; const ctl = this.abort ||= new AbortController();
+    const quiet = new Promise((_, no) => { stuck = () => { clearTimeout(timer); timer = setTimeout(() => { no(Object.assign(new Error('quiet'), {say: '코치의 답이 늦어지고 있어요.'})); ctl.abort(); }, QUIET); }; stuck(); });
+    const flow = (raw, fin) => { const s = stripHabit(raw); if (!s) return; line.classList.remove('thinking'); p.textContent = shown = s; const r = s.slice(spoken), e = fin ? r.length : Math.max(...['. ', '? ', '! '].map(x => r.lastIndexOf(x))) + 1, part = r.slice(0, e).trim(); if (e > 0 && part) { spoken += e; voice(part, begun); begun = true; } if (this.log.contains(line)) this.down(line); };
+    let live = true;
+    try { const raw = await Promise.race([askCoach(body, t => { stuck(); if (live && id === this.id) flow(t); }, ctl.signal), quiet]); if (id === this.id) flow(raw, true); return {ok: true, raw, text: stripHabit(raw) || '네.'}; }
+    catch (e) { line.classList.remove('thinking'); return {ok: false, why: e.say, part: shown}; }
+    finally { live = false; clearTimeout(timer); if (this.abort === ctl) this.abort = null; }
   }
 }

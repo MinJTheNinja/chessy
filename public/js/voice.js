@@ -4,12 +4,12 @@ export const host = {ear: null, speak: null, hush: null, ask: null};
 export const caps = {voice: false, coach: false};
 
 /* 말하기: 서버 목소리(ElevenLabs)가 있으면 그것을, 없으면 브라우저 목소리를 쓴다 */
-let queue = Promise.resolve(), ticket = 0, playing = null;
-export function hush() { ticket++; host.hush?.(); playing?.pause(); playing = null; queue = Promise.resolve(); window.speechSynthesis?.cancel(); }
+let queue = Promise.resolve(), ticket = 0, playing = null, loading = new AbortController();
+export function hush() { ticket++; loading.abort(); loading = new AbortController(); host.hush?.(); playing?.pause(); playing = null; queue = Promise.resolve(); window.speechSynthesis?.cancel(); }
 export function voice(text, more) {
   if (!S.sound || !text) return; if (!more) hush(); if (host.speak) return host.speak(text, more);
   const id = ticket; if (!caps.voice) return browserVoice(text);
-  const load = fetch('/api/voice', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({text: text.slice(0, 400)})}).then(r => r.ok ? r.blob() : null).catch(() => null);
+  const load = fetch('/api/voice', {method: 'POST', signal: loading.signal, headers: {'content-type': 'application/json'}, body: JSON.stringify({text: text.slice(0, 400).toWellFormed?.() ?? text.slice(0, 400)})}).then(r => r.ok ? r.blob() : null).catch(() => null);
   queue = queue.then(async () => { const b = await load; if (id !== ticket) return; if (!b) return browserVoice(text);
     const url = URL.createObjectURL(b), a = playing = new Audio(url); await new Promise(ok => { a.onended = a.onpause = a.onerror = ok; a.play().catch(ok); }); URL.revokeObjectURL(url); });
 }
@@ -33,13 +33,33 @@ export function listen(on) {
   r.onend = end; try { r.start(); } catch { over = true; on.fail('마이크를 켜지 못했어요. 글로 써 주세요.'); } return end;
 }
 
-/* 코치에게 묻기. 답이 오는 대로 onText에 전체 글을 넘긴다 */
+/* 코치에게 묻기. 답이 오는 대로 onText에 전체 글을 넘긴다.
+   첫 글자나 다음 글자가 오래 오지 않거나 연결이 끊기면 그만두고, 그때까지 받은 글을 오류의 part에 담는다 */
+const FIRST = {talk: 15_000}, SLOW_FIRST = 30_000, GAP = 12_000;
 export async function askCoach(body, onText, signal) {
   if (host.ask) return host.ask(body, onText);
-  const r = await fetch('/api/coach', {method: 'POST', signal, headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
-  if (!r.ok) throw Object.assign(new Error('coach'), {say: (await r.json().catch(() => ({}))).error});
-  const dec = new TextDecoder(), rd = r.body.getReader(); let buf = '', all = '';
-  for (;;) { const {value, done} = await rd.read(); buf += dec.decode(value, {stream: !done}); const L = buf.split('\n'); buf = L.pop();
-    for (const l of L) { if (!l) continue; const o = JSON.parse(l); if (o.t) onText(all += o.t); if (o.done) return all; if (o.error) throw Object.assign(new Error(o.error), {say: o.error === 'busy' ? '코치에게 질문이 몰리고 있어요. 조금 뒤에 다시 물어봐 주세요.' : ''}); }
-    if (done) throw new Error('cut'); }
+  const stop = new AbortController(), quit = () => stop.abort(); let all = '', timer, late = false;
+  const wait = ms => { clearTimeout(timer); timer = setTimeout(() => { late = true; stop.abort(); }, ms); };
+  const fail = (why, say) => Object.assign(new Error(why), {say, part: all, cut: Boolean(all)});
+  if (signal?.aborted) quit(); signal?.addEventListener('abort', quit, {once: true});
+  try {
+    wait(FIRST[body.kind] || SLOW_FIRST);
+    const r = await fetch('/api/coach', {method: 'POST', signal: stop.signal, headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
+    if (!r.ok) throw fail('coach', (await r.json().catch(() => ({}))).error);
+    const dec = new TextDecoder(), rd = r.body.getReader(); let buf = '';
+    for (;;) {
+      const {value, done} = await rd.read(); buf += dec.decode(value, {stream: !done}); const L = buf.split('\n'); buf = L.pop();
+      for (const l of L) {
+        if (!l) continue; const o = JSON.parse(l);
+        if (o.t) { wait(GAP); onText(all += o.t); }
+        if (o.done) return all;
+        if (o.error) throw fail(o.error, o.error === 'busy' ? '코치에게 질문이 몰리고 있어요. 조금 뒤에 다시 물어봐 주세요.' : '');
+      }
+      if (done) throw fail('cut', all ? '여기서 연결이 끊겼어요.' : '');
+    }
+  } catch (e) {
+    if (late) throw fail('late', all ? '여기서 연결이 끊겼어요.' : '코치의 답이 늦어지고 있어요.');
+    if (e.part !== undefined || signal?.aborted) throw e; // 이미 정리한 오류이거나 화면이 그만둔 것
+    throw fail('cut', all ? '여기서 연결이 끊겼어요.' : navigator.onLine === false ? '인터넷에 연결되지 않았어요.' : '');
+  } finally { clearTimeout(timer); signal?.removeEventListener('abort', quit); }
 }
