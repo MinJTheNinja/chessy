@@ -93,7 +93,7 @@ function game(app) {
   const chosen = async m => {
     const fen = c.fen(), ply = G.mv.length, at = count(), who = S.me.elo || G.elo; board.onMove = null; busy = true; G.pending = uci(m); save(); board.play(fen, m); board.tell(`내 ${spoken(m)}`); talk.deafen();
     const stop = text => {
-      talk.stop(); board.trying = true; board.draw(); app.status('아직 두기 전이에요. 이대로 둘까요?'); app.tools(flip); if (word?.parentNode === talk.log.lastChild) word.parentNode.remove(); const line = talk.coach(text, {face: 'coach1'}).parentNode, tidy = () => { if (!line.nextSibling) line.remove(); }; // 답하지 않은 물음은 쌓아 두지 않는다
+      talk.stop(); board.trying = true; board.draw(); app.status('아직 두기 전이에요. 이대로 둘까요?'); app.tools(flip); if (word?.parentNode === talk.log.lastChild) word.parentNode.remove(); const line = talk.coach(text).parentNode, tidy = () => { if (!line.nextSibling) line.remove(); }; // 답하지 않은 물음은 쌓아 두지 않는다
       const o = () => talk.offer(['이대로 둘게요', () => { tidy(); commit(m); }, 'check'], ['다른 수를 찾아볼게요', () => { tidy(); back(); }, 'undo']); talk.about({...topic(ply, m, 'why'), fen, after: o}); talk.ask('떠오른 그대로 말해 주세요'); o();
     };
     const mark = f => { const w = winning(f.top[0].cp) - winning(f.mine.cp); G.ev[at] = (G.me === 'w' ? 1 : -1) * Math.max(-1000, Math.min(1000, f.mine.cp)); G.lo[at] = Math.max(0, Math.round(w)); note(fen, m, f, SRC, {gid: G.id, ply}); return w; };
@@ -115,7 +115,7 @@ function game(app) {
   const lead = () => {
     for (const l of talk.log.querySelectorAll('.hand')) l.remove(); // 말로 둔 수는 상대가 둘 때까지만 보여 준다
     const t = guide(c, G.me, G.ask); if (word && !word.isConnected) word = null;
-    if (word ? word.parentNode === talk.log.lastChild : !talk.log.children.length) { if (word) word.textContent = t; else word = talk.coach(t, {face: 'coach1', speak: false, quiet: G.mv.length > 1}); }
+    if (word ? word.parentNode === talk.log.lastChild : !talk.log.children.length) { if (word) word.textContent = t; else word = talk.coach(t, {speak: false, quiet: G.mv.length > 1}); }
   };
   const next = async () => {
     list(); if (over()) { save(); await Promise.all([wait(calm.matches ? 0 : 700), Promise.race([Promise.all(marks), wait(3000)])]); if (alive()) app.render(); return; }

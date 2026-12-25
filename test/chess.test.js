@@ -7,7 +7,8 @@ const {motif, diagnose, gain, swap, hintFor, hint, spoils, uci} = await import('
 const state = await import('../public/js/state.js'), N = await import('../public/js/notes.js'), P = await import('../public/js/plan.js');
 const {say, doing, josa, THEMES} = await import('../public/js/words.js'), {DRILLS, tip, stalemate, drawn} = await import('../public/js/endings.js');
 const {keepNotes} = await import('../public/js/keep.js'), {default: BANK} = await import('../public/js/puzzles.js');
-const {TRIP, EXTRA, SC, PGN, at} = await import('../public/js/story.js');
+const {buildCoach} = await import('../public/js/prompt.js');
+const {EXTRA, SC, PGN, at} = await import('../public/js/story.js'), {TRIP, FAQ, DUNNO, RULE, whole, answer} = await import('../public/js/course.js');
 
 const pv = (fen, sans) => { const c = new Chess(fen); return sans.split(' ').map(s => uci(c.move(s))); };
 const L = (fen, sans, cp, mate = null) => ({pv: pv(fen, sans), cp: mate ? (mate > 0 ? 10000 - mate : -10000 - mate) : cp, mate});
@@ -117,15 +118,36 @@ test('기초 마무리의 국면은 둘 수 있고 힌트가 있다', () => {
   const s = new Chess('7k/8/5KQ1/8/8/8/8/8 b - - 0 1'); assert.ok(s.isStalemate()); assert.match(stalemate(s), /g7, g8, h7이 모두 공격받고/); assert.equal(drawn(s), stalemate(s));
   assert.match(drawn(new Chess('8/8/8/3k4/8/8/8/4K3 w - - 0 1'), 'q'), /퀸을 검은 킹이 잡았어요/);
 });
-test('여정과 덧붙인 규칙은 실제로 둘 수 있는 수다', () => {
-  assert.equal(TRIP.length, 7);
-  for (const s of [...TRIP, ...EXTRA]) {
-    let c = new Chess(s.f.includes(' ') ? s.f : s.f + ' w - - 0 1'), hero = s.at;
-    for (const [i, [goal, , only, fen]] of s.m.entries()) { if (fen) c = new Chess(fen); const m = c.moves({verbose: true}).find(m => m.to === goal && (!only || m.from === hero) && (!m.promotion || m.promotion === 'q')); assert.ok(m, s.h + goal); if (m.from === hero) hero = goal; c.move(m.san); if (i < s.m.length - 1) c = new Chess(c.fen().replace(/ b (\S+) \S+/, ' w $1 -')); }
-    if (s.id === 'stalemate') assert.ok(c.isCheckmate()); if (s.h === '여덟 번째 줄') assert.ok(c.isCheckmate());
+const next = c => new Chess(c.fen().replace(/ b (\S+) \S+/, ' w $1 -')), move = (c, from, to) => c.moves({verbose: true}).find(m => m.to === to && (!from || m.from === from) && (!m.promotion || m.promotion === 'q'));
+test('덧붙인 규칙은 실제로 둘 수 있는 수다', () => {
+  for (const s of EXTRA) {
+    let c = new Chess(whole(s.f)); for (const [i, [goal, , only, fen]] of s.m.entries()) { if (fen) c = new Chess(fen); const m = move(c, only ? s.at : null, goal); assert.ok(m, s.h + goal); c.move(m.san); if (i < s.m.length - 1) c = next(c); }
+    if (s.id === 'stalemate') assert.ok(c.isCheckmate());
   }
   assert.equal(PGN.length, 33); assert.ok(new Chess(at(33).fen).isCheckmate()); assert.ok(SC.every(s => ![...s.t, s.a || '', s.q || ''].some(t => /니다|습니까/.test(t))));
-  for (const s of [...TRIP, ...EXTRA]) for (const t of [...s.m.map(m => m[1]), s.end || '']) for (const x of t.split(/(?<=[.?!])\s/).filter(Boolean)) assert.match(x, /요[.?!]$/, x);
+});
+test('일곱 장의 장면은 모두 할 수 있고, 확인 문제의 답이 체스 규칙과 맞다', () => {
+  assert.equal(TRIP.length, 7); const says = [];
+  for (const c of TRIP) { let g, n; for (const [i, b] of c.b.entries()) {
+    const id = `${c.h} ${i}`; if (b.f) { g = new Chess(whole(b.f)); n = b.n; } assert.ok(g, id); assert.ok(b.s.length && [b.me, b.roam, b.go, b.tap, b.pick].filter(Boolean).length === 1, id); assert.ok(b.me || b.do, id);
+    const inside = q => q.charCodeAt(0) - 97 < n && q[1] <= n; if (b.at && b.f) assert.equal(g.get(b.at)?.type, 'p', id);
+    if (g.turn() === 'w' && g.isCheck()) assert.ok(b.hot || b.pick, id + ' 뜻밖의 체크');
+    if (b.go) { let x = g; for (const [j, [f, t]] of b.go.entries()) { const m = move(x, f, t); assert.ok(m && inside(t), `${id} ${f}${t}`); x = new Chess(x.fen()); x.move(m.san); if (j < b.go.length - 1) x = next(x); } if (c.h === '체크메이트') assert.ok(x.isCheckmate(), id); if (b.hot) assert.ok(!next(x).isCheck(), id); g = x; }
+    if (b.roam) { let x = g, at = b.roam[0]; for (let k = 0; k < b.roam[1]; k++) { const L = x.moves({square: at, verbose: true}).filter(m => inside(m.to)); assert.ok(L.length, id); x = new Chess(x.fen()); x.move(L[0].san); at = L[0].to; x = next(x); } }
+    if (b.tap) { const who = {'폰과 첫걸음': 'c3', '곧게 가는 룩': 'b2', '비스듬히 가는 비숍': 'b2', '뛰어넘는 나이트': 'c2', '가장 힘센 퀸': 'c3'}[c.h], foes = g.board().flat().filter(p => p?.color === 'b' && inside(p.square)).map(p => p.square);
+      if (n === 5 && who) { const hit = g.moves({square: who, verbose: true}).filter(m => m.captured).map(m => m.to).sort(), want = c.h === '가장 힘센 퀸' ? foes.filter(q => !hit.includes(q)) : hit; assert.deepEqual(want, b.tap, id); for (const q of foes) assert.ok(b.tap.includes(q) || b.no[q], id + q); }
+      if (c.h === '킹과 체크') assert.deepEqual(['b1', 'b2', 'b3', 'c1', 'c3', 'd1', 'd2', 'd3'].filter(q => g.attackers(q, 'b').length), b.tap); }
+    if (b.pick) assert.equal(b.pick.filter(p => p[1]).length, 1, id);
+    says.push(...b.s.map(x => x[1]), ...(b.ok || []).map(x => x[1]), ...Object.values(b.no || {}), b.miss || '', ...(b.me || []).map(x => x[1]), ...(b.pick || []).map(x => x[2]), ...(b.go || []).map(x => x[2] || ''));
+  } }
+  for (const t of [...says, ...FAQ.map(f => f[1]), DUNNO, ...Object.values(RULE), ...EXTRA.flatMap(s => [...s.m.map(m => m[1]), s.end])]) for (const x of t.split(/(?<=[.?!])\s/).filter(Boolean)) if (!['체크!', '제 꿈은', '피하기, 막기, 잡기.', '위로 둘, 옆으로 하나!', '걸을 때는 앞으로, 잡을 때는 비스듬히.', '몇 칸이든요.'].includes(x)) assert.match(x, /[요죠][.?!]$/, x);
+});
+test('배우는 중에 자주 묻는 질문에 맞는 답을 한다', () => {
+  for (const [q, a] of [['폰은 뒤로 못 가?', /뒤로 못/], ['체크메이트가 뭐예요', /대국이 끝나/], ['나이트는 어떻게 움직여', /두 칸/], ['폰은 몇 개예요?', /여덟/], ['누가 먼저 둬요?', /흰 편/], ['퀸은 몇 점이야', /9점/], ['잡으면 어디로 가요?', /돌아오지/], ['꼭 잡아야 돼?', /꼭 잡을 필요/], ['오늘 날씨 어때', /바로 답하기 어려/]]) assert.match(answer(q), a, q);
+});
+test('규칙을 배우며 하는 질문은 지금 장면을 담아 코치에게 간다', () => {
+  const r = buildCoach({kind: 'lesson', ch: 1, b: 2, fen: whole(TRIP[1].b[2].f), turns: [{role: 'user', content: '룩은 뒤로도 가?'}]}), t = r.messages[0].content; assert.match(t, /2장, 곧게 가는 룩/); assert.match(t, /d3의 폰/); assert.match(t, /흰 룩 a3/); assert.ok(!/ h8/.test(t), '보이지 않는 킹은 말하지 않는다'); assert.match(t, /룩은 뒤로도 가/);
+  assert.throws(() => buildCoach({kind: 'lesson', ch: 0, b: 0, fen: 'x', turns: [{role: 'user', content: 'a'}]})); assert.throws(() => buildCoach({kind: 'lesson', ch: 0, b: 0, turns: []})); assert.ok(buildCoach({kind: 'lesson', ch: 99, b: -4, turns: [{role: 'user', content: '안녕'}]}));
 });
 test('백랭크 문제의 킹은 정말 갇혀 있고, 무방비 문제의 기물은 정말 지켜지지 않는다', () => {
   const at = z => { const c = new Chess(z[1]), [u, ...sol] = z[2].split(' '); c.move({from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4]}); return {c, sol}; };

@@ -6,14 +6,24 @@ export const caps = {voice: false, coach: false};
 /* 말하기: 서버 목소리(ElevenLabs)가 있으면 그것을, 없으면 브라우저 목소리를 쓴다 */
 let queue = Promise.resolve(), ticket = 0, playing = null, loading = new AbortController();
 export function hush() { ticket++; loading.abort(); loading = new AbortController(); host.hush?.(); playing?.pause(); playing = null; queue = Promise.resolve(); window.speechSynthesis?.cancel(); }
-export function voice(text, more) {
-  if (!S.sound || !text) return; if (!more) hush(); if (host.speak) return host.speak(text, more);
-  const id = ticket; if (!caps.voice) return browserVoice(text);
+/* 다 읽으면 끝나는 약속을 돌려준다. 소리가 나지 않거나 끝을 알 수 없으면 null. who는 말하는 기물이다 */
+export function voice(text, more, who) {
+  if (!S.sound || !text) return null; if (!more) hush(); if (host.speak) { host.speak(text, more); return null; }
+  const id = ticket; if (!caps.voice) return browserVoice(text, who);
   const load = fetch('/api/voice', {method: 'POST', signal: loading.signal, headers: {'content-type': 'application/json'}, body: JSON.stringify({text: text.slice(0, 400).toWellFormed?.() ?? text.slice(0, 400)})}).then(r => r.ok ? r.blob() : null).catch(() => null);
-  queue = queue.then(async () => { const b = await load; if (id !== ticket) return; if (!b) return browserVoice(text);
+  queue = queue.then(async () => { const b = await load; if (id !== ticket) return; if (!b) return browserVoice(text, who);
     const url = URL.createObjectURL(b), a = playing = new Audio(url); await new Promise(ok => { a.onended = a.onpause = a.onerror = ok; a.play().catch(ok); }); URL.revokeObjectURL(url); });
+  return queue;
 }
-function browserVoice(text) { if (!window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; const v = speechSynthesis.getVoices().filter(v => v.lang.startsWith('ko')); u.voice = v.find(v => /natural|online|google|premium|enhanced/i.test(v.name)) || v[0] || null; speechSynthesis.speak(u); }
+// 브라우저 목소리는 하나뿐이라 높낮이로 기물을 구별한다
+const PITCH = {han: 1.15, wr: .8, wb: 1, wn: 1.3, wq: 1.05, wk: .72, bp: .85, br: .6, bb: .7, bk: .5};
+function browserVoice(text, who) {
+  if (!window.speechSynthesis) return null; const v = speechSynthesis.getVoices().filter(v => v.lang.startsWith('ko')), u = new SpeechSynthesisUtterance(text);
+  u.lang = 'ko-KR'; u.voice = v.find(v => /natural|online|google|premium|enhanced/i.test(v.name)) || v[0] || null; if (PITCH[who]) u.pitch = PITCH[who];
+  return new Promise(ok => { u.onend = u.onerror = ok; speechSynthesis.speak(u); });
+}
+/* 지금 화면에서 소리가 실제로 날 수 있는지. 말풍선을 말하는 속도에 맞출지 읽는 속도에 맞출지 정한다 */
+export const speaks = () => Boolean(S.sound && (host.speak || caps.voice || (navigator.userActivation?.hasBeenActive !== false && window.speechSynthesis?.getVoices().some(v => v.lang.startsWith('ko')))));
 export function toggleSound() { S.sound = !S.sound; save(); if (!S.sound) hush(); return S.sound; }
 
 /* 나무 기물이 판에 닿는 소리 */

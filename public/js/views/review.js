@@ -80,8 +80,8 @@ export function again(app, {fen, m, note, lead, gid, ply, src, next, more = []})
   const wait = facts(fen, m).then(f => { base = f; return f; });
   talk.stop(); board.flip = m.color === 'b'; board.me = m.color; look();
   const ask = '지금이라면 어디에 둘까요?';
-  if (note?.why) { talk.coach(lead, {face: 'coach1'}); talk.put(el('div', {className: 'then'}, el('span', {textContent: '그때 이렇게 말했어요'}), el('q', {textContent: note.why}))); talk.coach(ask, {more: true}); }
-  else talk.coach(`${lead} ${ask}`, {face: 'coach1'});
+  if (note?.why) { talk.coach(lead); talk.put(el('div', {className: 'then'}, el('span', {textContent: '그때 이렇게 말했어요'}), el('q', {textContent: note.why}))); talk.coach(ask, {more: true}); }
+  else talk.coach(`${lead} ${ask}`);
   about(); talk.offer(['추천 수 보기', reveal, 'next', 'quiet']);
 
   async function attempt(n) {
@@ -146,14 +146,14 @@ export default function review(app, g, {ended, line, short} = {}) {
     turn++; talk.stop(); cur = -1; talk.log.replaceChildren(); board.onMove = null; board.arrows = []; board.set(R.fens[N], R.ms[N - 1]); put(N); app.status('');
     // 가장 크게 갈린 장면 하나를 짚는다
     const L = g.keys.map(i => noteAt(R.fens[i], g.mv[i])).filter(n => n && themeOf(n)), n = L.slice().sort((a, b) => b.loss - a.loss)[0], k = n && themeOf(n), same = L.filter(x => themeOf(x) === k && x.kind === n.kind).length;
-    talk.put(h(2, '다음 판에는 이것 하나만')); talk.coach(`${same > 1 ? `이번 판에서 같은 일이 ${same === 2 ? '두' : '세'} 번 있었어요. ` : ''}${n?.kind === 'allowed' ? '두기 전에 상대라면 어디에 둘지 먼저 찾아보세요.' : TIP[k] || TIP.plan}`, {face: 'coach1'}); talk.ask('', false);
+    talk.put(h(2, '다음 판에는 이것 하나만')); talk.coach(`${same > 1 ? `이번 판에서 같은 일이 ${same === 2 ? '두' : '세'} 번 있었어요. ` : ''}${n?.kind === 'allowed' ? '두기 전에 상대라면 어디에 둘지 먼저 찾아보세요.' : TIP[k] || TIP.plan}`); talk.ask('', false);
     main = [step(app)]; talk.offer(...main); if (ended && S.game?.closed) { S.game = null; save(); }
   }
   function intro() {
     const n = g.keys?.length || 0, fresh = ended && ['새로 한 판', () => { S.game = null; save(); app.go('play', 'new'); }, 'play', 'quiet'];
-    if (short) { talk.coach('짧은 판이라 되짚을 장면이 없어요. 다음 판은 조금 더 길게 둬 봐요.', {face: 'coach1', speak: false}); main = [['새로 한 판', () => { S.game = null; save(); app.go('play', 'new'); }, 'play']]; }
-    else if (n) { told = talk.coach(`${because ? because + ' ' : ''}이 판에서 다시 볼 순간은 ${josa(COUNT[n], '이에요', '예요')}. 그때 둔 수를 보고, 더 좋은 수를 찾아봐요.`, {face: 'coach1'}); main = [[n > 1 ? '첫 순간부터 보기' : '그 순간 보기', () => scene(0), 'next'], fresh]; }
-    else { told = talk.coach(`${because ? because + ' ' : ''}크게 놓친 순간은 없었어요. 위 그림을 끌면 한 수씩 다시 볼 수 있어요.`, {face: 'coach1'}); main = [step(app), fresh]; }
+    if (short) { talk.coach('짧은 판이라 되짚을 장면이 없어요. 다음 판은 조금 더 길게 둬 봐요.', {speak: false}); main = [['새로 한 판', () => { S.game = null; save(); app.go('play', 'new'); }, 'play']]; }
+    else if (n) { told = talk.coach(`${because ? because + ' ' : ''}이 판에서 다시 볼 순간은 ${josa(COUNT[n], '이에요', '예요')}. 그때 둔 수를 보고, 더 좋은 수를 찾아봐요.`); main = [[n > 1 ? '첫 순간부터 보기' : '그 순간 보기', () => scene(0), 'next'], fresh]; }
+    else { told = talk.coach(`${because ? because + ' ' : ''}크게 놓친 순간은 없었어요. 위 그림을 끌면 한 수씩 다시 볼 수 있어요.`); main = [step(app), fresh]; }
     talk.offer(...main);
   }
   board.set(R.fens[N], R.ms[N - 1]); put(N);

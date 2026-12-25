@@ -52,7 +52,7 @@ export default (app, id) => {
     over = true; board.onMove = null; board.arrows = []; board.draw(); app.tools(); talk.ask('', false);
     S.drills ??= {}; S.drills[d.id] = {ok: did(d.id) + 1, t: Date.now()}; save();
     app.status(d.goal === 'draw' ? '비겼어요. 성공이에요.' : d.goal === 'promote' ? '승진했어요. 성공이에요.' : '체크메이트! 성공이에요.');
-    if (d.goal === 'draw') talk.coach(drawn(c, taken), {speak: false}); talk.coach(d.done, {face: 'coach1'});
+    if (d.goal === 'draw') talk.coach(drawn(c, taken), {speak: false}); talk.coach(d.done);
     const rest = DRILLS.find(x => !did(x.id)), next = upNext(app) || (rest && [rest.name, () => app.go('basics', rest.id), 'next']);
     if (!reward(app, track('drill', t => t.id === d.id))) talk.offer(next, ['한 번 더 해 보기', again, 'redo', next ? 'quiet' : ''], ['연습으로', () => app.go('learn'), 'puzzle', 'quiet']);
   };
@@ -87,6 +87,6 @@ export default (app, id) => {
     if (r.captured === 'r' && d.id === 'rooks') { talk.coach('룩 하나를 잃었어요. 그래도 남은 룩 하나와 킹으로 이길 수 있어요. 이어서 두거나 한 수 물러도 돼요.'); talk.offer(['한 수 앞에서 다시', back, 'undo']); }
   };
 
-  board.set(start); talk.coach(d.ask, {face: 'coach1'});
+  board.set(start); talk.coach(d.ask);
   if (c.turn() === d.me) turn(); else { app.status('상대가 먼저 둬요.'); foe(); }
 };

@@ -73,7 +73,7 @@ export function notes(app) {
 export function moment(app, n) {
   if (!n) return instead(app, 'notes');
   warm(); const {talk} = app, m = new Chess(n.fen).move(mv(n.u)), k = practice(themeOf(n)), g = n.gid && S.games.find(g => g.id === n.gid);
-  if (n.u === n.best) { app.board.flip = m.color === 'b'; app.board.play(n.fen, m); talk.head.append(h(1, '잘 둔 장면')); talk.coach(`${josa(doing(m), '이', '가')} 가장 좋은 수였어요.`, {face: 'coach1', speak: false}); if (n.why) talk.put(el('div', {className: 'then'}, el('span', {textContent: '그때 이렇게 말했어요'}), el('q', {textContent: n.why}))); talk.about({fen: n.fen, m, scene: 'review', src: n.src, ask: 'question'}); talk.ask('궁금한 점을 물어보세요'); return; }
+  if (n.u === n.best) { app.board.flip = m.color === 'b'; app.board.play(n.fen, m); talk.head.append(h(1, '잘 둔 장면')); talk.coach(`${josa(doing(m), '이', '가')} 가장 좋은 수였어요.`, {speak: false}); if (n.why) talk.put(el('div', {className: 'then'}, el('span', {textContent: '그때 이렇게 말했어요'}), el('q', {textContent: n.why}))); talk.about({fen: n.fen, m, scene: 'review', src: n.src, ask: 'question'}); talk.ask('궁금한 점을 물어보세요'); return; }
   talk.head.append(h(1, '그때 그 장면'), p([n.src, n.t && n.src !== '가져온 대국' && new Date(n.t).toLocaleDateString('ko-KR', {month: 'long', day: 'numeric'})].filter(Boolean).join(', '), 'small'));
   again(app, {fen: n.fen, m, note: n, src: n.src, gid: n.gid, ply: n.ply, lead: `그때는 ${josa(doing(m), '을', '를')} 골랐어요.`, next: g ? ['이 대국 되짚기', () => app.go('review', g), 'next'] : k ? [`${themeName(k)} 퍼즐 풀기`, () => app.go('puzzle', k), 'puzzle'] : ['기록으로', () => app.go('notes'), 'notes', 'quiet']});
 }

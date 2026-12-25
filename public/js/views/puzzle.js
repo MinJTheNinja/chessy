@@ -51,7 +51,7 @@ function rest(app) {
   const {board, talk} = app, n = S.notes.find(n => n.theme && n.u !== n.best), left = S.notes.some(n => n.theme && !n.done);
   if (n) { board.flip = n.fen.split(' ')[1] === 'b'; board.set(n.fen); }
   talk.head.append(h(1, left ? '오늘은 여기까지 봐도 돼요' : '다시 볼 장면이 없어요'));
-  talk.coach(left ? '다시 볼 장면은 며칠 쉬었다가 만나야 오래 남아요. 때가 되면 내가 꺼내 올게요.' : '대국에서 놓친 장면이 생기면 며칠 간격으로 여기서 다시 만나요.', {face: 'coach1', speak: false});
+  talk.coach(left ? '다시 볼 장면은 며칠 쉬었다가 만나야 오래 남아요. 때가 되면 내가 꺼내 올게요.' : '대국에서 놓친 장면이 생기면 며칠 간격으로 여기서 다시 만나요.', {speak: false});
   if (!reward(app, settle('mine'), ['다른 퍼즐 풀기', () => app.go('puzzle'), 'puzzle', 'quiet'])) { const next = upNext(app); talk.offer(next || ['한 판 두기', () => app.go('play'), 'play'], ['다른 퍼즐 풀기', () => app.go('puzzle'), 'puzzle', 'quiet']); }
 }
 
@@ -98,7 +98,7 @@ export default (app, want) => {
     const clean = !tries && !helped; board.onMove = null; app.tools(); count(clean); app.status('풀었어요.');
     talk.coach([clean ? streak > 2 ? `정확해요. ${streak}개를 이어서 맞혔어요.` : '정확해요.' : '이제 찾았어요.', other, lesson(other ? 'other' : 'done', clean)].filter(Boolean).join(' '), {speak: false});
     if (z.own) { // 그때의 이유와 지금의 생각을 견줘 본다. 답하지 않아도 된다
-      if (z.own.why) talk.coach(`그때는 ‘${z.own.why}’라고 했어요. 이번에는 무엇을 먼저 봤어요?`, {speak: false, face: 'coach1'});
+      if (z.own.why) talk.coach(`그때는 ‘${z.own.why}’라고 했어요. 이번에는 무엇을 먼저 봤어요?`, {speak: false});
       talk.about({fen: z.own.fen, scene: 'review', ask: 'question'}); talk.ask('이번에 먼저 본 것은요?');
     }
     if (more() || !clean || z.own) return;
@@ -128,7 +128,7 @@ export default (app, want) => {
   const greet = () => {
     let t = guard ? '두고 싶은 수가 떠오르면, 상대가 바로 다음에 무엇을 할지 한 번 그려 보고 두세요.' : '그때와 다른 수를 찾는 문제예요. 체크와 잡기를 먼저 살펴보고, 없으면 할 일이 적은 기물을 보세요.';
     if (!z.own) { taught = told !== z.theme; told = z.theme; t = taught ? about(z.theme) : '상대가 방금 둔 수로 무엇이 달라졌는지부터 보세요.'; }
-    talk.coach(t, {face: 'coach1', speak: false});
+    talk.coach(t, {speak: false});
   };
   const ready = () => {
     if (!greeted) { greeted = true; greet(); }

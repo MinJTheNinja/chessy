@@ -69,7 +69,7 @@ const TEXT = {
   puzzle: t => `${themeName(t.theme)} 퍼즐 ${t.n}개`,
   mine: () => '내가 놓친 장면 다시 풀기',
   opera: () => '오페라 게임에서 계획 읽기',
-  trip: t => t.n >= 7 ? '한칸이의 여정 끝까지 걷기' : `한칸이의 여정 ${t.n}장까지`,
+  trip: t => t.n >= 7 ? '규칙 배우기, 마지막 장까지' : `규칙 배우기, ${t.n}장까지`,
   game: t => `Elo ${t.elo} 상대와 한 판${t.ask === 'all' ? ', 모든 수마다 이유 말하기' : ''}`,
   drill: t => `기초 마무리: ${drillName(t.id)}`,
 };

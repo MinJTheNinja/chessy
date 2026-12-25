@@ -2,6 +2,7 @@
 // 화면이 보낸 국면과 수는 여기서 다시 검사하므로, 이 통로로 체스와 무관한 지시를 보낼 수 없다.
 import {Chess} from '../vendor/chess.js';
 import {line} from './tactics.js';
+import {TRIP, LAST, whole as board} from './course.js';
 import {NAME, COL, THEMES, say, scoreText} from './words.js';
 
 export const HABITS = ['상대 응수', '잡을 기물', '킹 안전', '전개', '계산', '좋은 생각'];
@@ -72,8 +73,22 @@ function record(b) {
 const diagnose = b => ({system: VOICE, messages: [{role: 'user', content: `아래 학생 기록에서, 학생이 말한 이유에 되풀이되는 생각 습관을 찾아 다섯 문장 이내로 진단하고 이번 주에 할 연습 하나를 정해 주세요. 기록이 적으면 적다고 하세요.\n\n${record(b)}`}]});
 const plan = b => ({system: VOICE, messages: [{role: 'user', content: `학생의 학습 플랜이 아래처럼 정해졌습니다. 왜 이 순서인지 학생의 Elo와 기록을 근거로 네 문장 이내로 설명하고, 연습할 때 스스로 물어볼 질문 하나로 끝내세요. 플랜에 없는 과제를 새로 만들지 마세요. 기록이 적으면 적다고 하세요.\n\n플랜:\n${(Array.isArray(b.plan) ? b.plan : []).slice(0, 7).map((d, i) => `${i + 1}일차: ${text(d, 160)}`).join('\n')}\n\n${record(b)}`}]});
 
+/* 규칙을 배우는 중에 받은 질문. 몇 장의 어느 장면인지만 받고, 내용은 여기 있는 것을 쓴다 */
+const LESSON = `${VOICE}
+- 지금은 체스를 태어나서 처음 배우는 사람과 이야기합니다. 두세 문장으로 답하고, 아직 배우지 않은 낱말은 쓰지 말거나 바로 풀어 말하세요.
+- 확인 문제의 답은 바로 말하지 말고 어디를 보면 되는지만 알려 주세요.
+- 질문에 답한 다음, 하던 일로 자연스럽게 돌아가는 짧은 말로 끝내세요.`;
+function lesson(b) {
+  const ch = num(b.ch, 0, 99), c = TRIP[ch], s = c?.b[num(b.b, 0, 99)], facts = [c ? `배우는 곳: 일곱 장 가운데 ${ch + 1}장, ${c.h}` : ch === LAST ? '일곱 장을 모두 마쳤습니다.' : '일곱 장을 마치고 캐슬링, 앙파상, 스테일메이트를 보고 있습니다.', `이미 배운 것: ${TRIP.slice(0, ch).map(x => `${x.h}(${x.what})`).join(', ') || '아직 없음'}`];
+  if (s) facts.push(`방금 들은 말: ${s.s.map(x => x[1]).join(' ')}`, s.do ? `지금 할 일: ${s.do}` : '');
+  const f = new Chess(text(b.fen || board(TRIP[0].b[1].f), 100)), n = s?.f ? s.n || 8 : 8; facts.push(`보이는 기물: ${f.board().flat().filter(q => q && q.square[1] <= n && q.square.charCodeAt(0) - 97 < n).map(q => `${COL[q.color]} ${NAME[q.type]} ${q.square}`).join(', ')}`);
+  const turns = (Array.isArray(b.turns) ? b.turns : []).slice(-9).map(t => ({role: t.role === 'assistant' ? 'assistant' : 'user', content: text(t.content, 400)})).filter(t => t.content);
+  while (turns.length && turns[0].role !== 'user') turns.shift(); if (turns.at(-1)?.role !== 'user') throw new Error('no question');
+  return {system: LESSON, messages: [{role: 'user', content: `[지금 화면]\n${facts.filter(Boolean).join('\n')}\n\n[학생의 말]\n${turns[0].content}`}, ...turns.slice(1)]};
+}
+
 export function buildCoach(body) {
-  const f = {talk, diagnose, plan}[body?.kind];
+  const f = {talk, diagnose, plan, lesson}[body?.kind];
   if (!f) throw new Error('kind');
   return f(body);
 }

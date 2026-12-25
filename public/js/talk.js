@@ -19,6 +19,10 @@ export const isQuestion = t => ASKS.test(t) && !REASON.test(t.trim());
 export const isReason = t => REASON.test(t.trim()) && !/[?？]/.test(t);
 const cut = (t, n) => [...t].slice(0, n).join(''); // 이모지를 반으로 자르지 않는다
 
+// 말하는 이의 이름과 사진. 한칸이는 여정을 마치면 왕관을 쓴다
+const WHO = {han: '한칸이', wr: '룩', wb: '비숍', wn: '나이트', wq: '퀸', wk: '킹', bp: '검은 폰', br: '검은 룩', bb: '검은 비숍', bn: '검은 나이트', bq: '검은 퀸', bk: '검은 킹'};
+export const face = by => el('span', {className: 'who' + (by[0] === 'b' ? ' foe' : ''), data: {by}}, img(by === 'han' && S.chapter >= 7 ? 'hanq' : by));
+
 export class Talk {
   constructor() {
     this.head = el('div', {className: 'talk-head'}); this.log = el('div', {className: 'log', tabIndex: 0, aria: {role: 'group', label: '나눈 말'}}); this.ways = el('div', {className: 'ways'}); this.live = el('div', {className: 'sr', aria: {live: 'polite'}});
@@ -38,7 +42,7 @@ export class Talk {
     };
     for (const e of ['resize', 'scroll']) v.addEventListener(e, fit); this.input.addEventListener('focus', () => setTimeout(fit, 250)); this.input.addEventListener('blur', () => setTimeout(fit, 80));
   }
-  clear() { this.stop(); this.turns = []; this.topic = this.many = null; this.log.replaceChildren(); this.ways.replaceChildren(); this.head.replaceChildren(); this.live.replaceChildren(); this.input.value = ''; this.ask('', false); this.fit(); }
+  clear() { this.stop(); this.turns = []; this.topic = this.many = this.guide = null; this.log.classList.remove('room'); this.log.replaceChildren(); this.ways.replaceChildren(); this.head.replaceChildren(); this.live.replaceChildren(); this.input.value = ''; this.ask('', false); this.fit(); }
   deafen() { const s = this.stopEar; this.stopEar = null; if (s) { this.deaf = true; s(); this.deaf = false; } this.mic.classList.remove('on'); }
   stop() {
     this.id++; this.abort?.abort(); this.abort = null; this.deafen(); hush();
@@ -49,22 +53,31 @@ export class Talk {
   /* 맨 아래로. 새 말이 길면 그 첫 줄이 보이는 데서 멈춘다 */
   down(line) { requestAnimationFrame(() => { const L = this.log, end = L.scrollHeight - L.clientHeight; L.scrollTop = line?.isConnected ? Math.min(end, line.offsetTop - 6) : end; }); }
   tell(text) { this.live.append(para(text)); while (this.live.children.length > 3) this.live.firstChild.remove(); }
-  /* 코치의 말. face면 한칸이가 함께 나온다 */
-  coach(text, {speak = true, face, more, quiet} = {}) {
-    const s = el('p', {textContent: text}), l = el('div', {className: 'c-line' + (face ? ' face' : '')}, face && img(face, '', 'who'), s); this.log.append(l);
-    if (speak) voice(text, more); if (!quiet) this.tell(text); this.down(l); return s;
+  /* 왼쪽 말풍선 하나. 같은 이가 이어서 말하면 사진과 이름을 되풀이하지 않는다 */
+  line(by, p) {
+    const last = this.log.lastElementChild, on = last?.classList.contains('c-line') && last.dataset.by === by;
+    const l = el('div', {className: 'c-line' + (on ? ' on' : ''), data: {by}}, !on && face(by), !on && el('b', {className: 'name', textContent: WHO[by]}), p); this.log.append(l); return l;
   }
-  you(text, hand) { if (hand) for (const x of this.log.querySelectorAll('.hand')) x.remove(); const l = el('div', {className: 'u-line' + (hand ? ' hand' : '')}, el('p', {textContent: text})); this.log.append(l); this.down(l); }
+  /* 말하기 직전의 점 셋 */
+  typing(by = 'han') { const l = this.line(by, el('p', {className: 'dots3', aria: {hidden: 'true'}}, el('i'), el('i'), el('i'))); this.down(l); return l; }
+  /* 코치나 기물의 말. 돌려주는 글 상자의 said는 소리가 끝나는 때다 */
+  coach(text, {speak = true, more, quiet, by = 'han'} = {}) {
+    const s = el('p', {textContent: text}), l = this.line(by, s); this.log.querySelector('.again')?.remove();
+    l.append(el('button', {type: 'button', className: 'again', title: '다시 듣기', aria: {label: '다시 듣기'}, onclick: () => voice(s.textContent, false, by)}, icon('sound')));
+    if (speak) s.said = voice(text, more, by); if (!quiet) this.tell(by === 'han' ? text : `${WHO[by]}. ${text}`); this.down(l); return s;
+  }
+  you(text, hand) { if (hand) for (const x of this.log.querySelectorAll('.hand')) x.remove(); const l = el('div', {className: 'u-line' + (hand ? ' hand' : '')}, el('p', {}, el('span', {className: 'sr', textContent: '나: '}), text)); this.log.append(l); this.down(l); }
   put(...nodes) { this.log.append(...nodes.filter(Boolean)); }
   offer(...ways) {
     const held = this.ways.contains(document.activeElement); this.ways.replaceChildren(...ways.filter(Boolean).map(([t, f, i, c]) => act(t, f, i, c)));
     if (held) (this.ways.querySelector('button') || (this.bar.hidden ? this.log : this.input)).focus({preventScroll: true}); // 누른 선택이 사라져도 키보드 자리를 잃지 않게
+    if (ways.length) this.down(this.log.lastElementChild);
   }
   submit() { const t = this.input.value.trim(); if (!t) return this.input.focus(); this.input.value = ''; this.fit(); this.heard(t); }
   listen() {
     if (this.stopEar) return this.stopEar(); this.mic.classList.add('on'); this.mic.setAttribute('aria-label', '듣기 끝내기'); this.input.placeholder = '듣고 있어요. 떠오른 그대로 말해 주세요.';
     const off = () => { this.stopEar = null; this.mic.classList.remove('on'); this.mic.setAttribute('aria-label', '말하기'); this.input.placeholder = this.hint; this.input.value = ''; this.fit(); };
-    this.stopEar = listen({part: t => { this.input.value = t; this.input.style.height = 'auto'; this.input.style.height = Math.min(this.input.scrollHeight, 140) + 'px'; }, end: t => { off(); if (this.deaf) return; if (t) this.heard(t); else this.input.placeholder = '잘 안 들렸어요. 다시 말하거나 글로 써 주세요.'; }, fail: m => { off(); this.input.placeholder = m; this.input.focus(); }});
+    this.stopEar = listen({part: t => { this.input.value = t; this.input.style.height = 'auto'; this.input.style.height = Math.min(this.input.scrollHeight, 140) + 'px'; }, end: t => { off(); if (this.deaf) return; if (t) this.heard(t); else this.input.placeholder = '잘 안 들렸어요. 다시 말하거나 글로 써 주세요.'; }, fail: m => { off(); this.coach(m, {speak: false}); this.input.focus(); }});
   }
   /* 말로 수를 두거나, 판을 읽거나, 떠 있는 선택을 고른다. 처리했으면 true */
   hands(text) {
@@ -83,6 +96,7 @@ export class Talk {
   /* topic: {fen, m(없으면 아직 고르기 전), ask: 'why'|'question', last: {fen, m}(방금 둔 수), scene, src, gid, ply, after()} */
   about(topic) { this.topic = topic; this.turns = []; }
   async heard(text) {
+    if (this.guide) return this.guide(text); // 규칙을 배우는 동안에는 그 화면이 직접 알아듣는다
     if (this.hands(text)) return;
     let T = this.topic; this.you(text); if (!T) return;
     // 코치가 이유를 물었거나, 내 차례에 방금 둔 수의 이유를 말했을 때만 '이유'로 본다

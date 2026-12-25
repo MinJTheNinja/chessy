@@ -114,10 +114,10 @@ test('IPv6는 /64로 묶고, 갓 만든 계정은 따로 센다', async () => {
   assert.equal(isNew(fresh), true); assert.equal(isNew({...fresh, google_sub: '1'}), false); assert.equal(isNew({id: 'x'}), false); assert.equal(coachCaps(req, old).length, 2); assert.equal(coachCaps(req, fresh).length, 4); assert.ok(coachCaps(req, fresh)[2][1] < coachCaps(req, old)[1][1]);
 });
 test('목소리는 코치가 방금 한 말과 화면의 대사만 읽는다', async () => {
-  const {allowed, speaking} = await import('../server/voice.js'), {THEMES, josa} = await import('../public/js/words.js'), {TRIP, SC} = await import('../public/js/story.js');
+  const {allowed, speaking} = await import('../server/voice.js'), {THEMES, josa} = await import('../public/js/words.js'), {SC} = await import('../public/js/story.js'), {TRIP, FAQ} = await import('../public/js/course.js');
   const say = speaking(), line = '오늘 저녁 메뉴를 추천하자면 떡볶이가 최고지요.'; assert.equal(allowed(line), false); say('오늘 저녁 메뉴를 추천'); say('하자면 떡볶이가 최고지요. 다음 말'); assert.equal(allowed(line), true);
   for (const t of ['주식 투자 광고 문구를 크게 읽어 드립니다', 'Buy cheap coins now', '<speak>수</speak>', '']) assert.equal(allowed(t), false, t);
-  const lines = ['나이트 f3으로. 어떤 생각으로 골랐어요?', '잠깐, 여기는 중요한 순간이에요. 왜 이 수를 골랐어요?', `이 수는 아쉬운 수예요. 엔진은 ${josa('나이트 f3으로', '을', '를')} 더 좋게 봐요.`, ...Object.values(THEMES).map(t => `${josa(t.name, '이', '가')} 숨어 있어요. ${t.what}`), ...TRIP.flatMap(c => c.m.map(m => m[1])), ...SC.flatMap(s => s.t)];
+  const lines = ['나이트 f3으로. 어떤 생각으로 골랐어요?', '잠깐, 여기는 중요한 순간이에요. 왜 이 수를 골랐어요?', `이 수는 아쉬운 수예요. 엔진은 ${josa('나이트 f3으로', '을', '를')} 더 좋게 봐요.`, ...Object.values(THEMES).map(t => `${josa(t.name, '이', '가')} 숨어 있어요. ${t.what}`), ...TRIP.flatMap(c => c.b.flatMap(b => [...b.s, ...b.ok || []].map(x => x[1]))), ...FAQ.map(f => f[1]), ...SC.flatMap(s => s.t)];
   for (const t of lines) assert.equal(allowed(t.slice(0, 400)), true, t);
 });
 test('DB가 끊겨도 화면은 열리고 상태만 다르게 알린다', () => {

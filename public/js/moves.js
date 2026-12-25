@@ -12,6 +12,9 @@ const FULL = new RegExp(`^(?:(${P})(?:은|는|이|가|을|를)?)?(?:(${SQ})(?:�
 const CASTLE = /^(?:(킹|퀸|짧은|긴|왕|여왕)(?:쪽|쪽으로|사이드)?)?(?:으로)?캐슬링(?:할게|할래|하기|해|해줘|해주세요)?요?$/;
 
 const square = s => { const f = Object.keys(FILE).filter(k => s.startsWith(k)).sort((a, b) => b.length - a.length)[0], rest = f ? s.slice(f.length) : s.slice(1); return (f ? FILE[f] : s[0]) + (RANK[rest] || rest); };
+/* 글에서 칸 이름 하나를 찾는다. "씨 포요"도 c4다 */
+export const readSquare = t => { const m = t.toLowerCase().replace(/[\s.,!~“”"']/g, '').match(new RegExp(`^(?:${P}(?:은|는|이|가|을|를)?)?(${SQ})(?:칸)?(?:에있는${P})?(?:은|는|이|가|을|를|으로|로|에|이요|요|예요|이에요)*${DO}$`)); return m && square(m[1]); };
+export const readPiece = t => PIECE[Object.keys(PIECE).sort((a, b) => b.length - a.length).find(k => t.replace(/\s/g, '').replace(/^(검은|까만|상대)/, '').startsWith(k))] || null;
 const kinds = L => new Set(L.map(m => m.from)).size;
 const pick = L => L.find(m => !m.promotion || m.promotion === 'q') || L[0]; // 승진할 기물을 말하지 않으면 퀸
 
