@@ -1,9 +1,14 @@
 import {el, h, p, act} from '../ui.js';
-import {S, connect, flush, forget} from '../state.js';
+import {S, connect, flush, forget, wipe} from '../state.js';
 
 async function post(path, body = {}) {
   let r; try { r = await fetch(path, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)}); } catch { throw new Error('인터넷에 연결되지 않았어요. 연결을 확인하고 다시 해 주세요.'); }
   const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || '잠시 문제가 생겼어요. 다시 해 주세요.'); return d;
+}
+/* 계정과 상관없이 이 화면에 두는 것 */
+function rest(app) {
+  let sure = false; const del = act('학습 기록 모두 지우기', () => { if (sure) { wipe(); app.flash('기록을 모두 지웠어요.'); app.go('home'); } else { sure = true; del.lastChild.textContent = '한 번 더 누르면 지워지고 되돌릴 수 없어요'; } }, 'trash', 'quiet');
+  return el('div', {className: 'rest'}, act('EasyMate를 만드는 사람들', () => app.go('about'), 'user', 'quiet'), (S.notes.length || S.games.length || S.plan) && del);
 }
 const alertLine = () => p('', 'small error'), mailHint = 'Google로 로그인한 적이 있는 계정은 위의 Google 버튼으로 들어와 주세요.';
 
@@ -20,14 +25,14 @@ function mine(app, page, says) {
   const mail = el('input', {id: 'confirm-mail', type: 'email', className: 'field', autocomplete: 'off', aria: {label: '확인을 위해 이메일 쓰기'}, placeholder: app.user.email});
   const gone = el('div', {hidden: true}, p('계정과 모든 학습 기록이 지워지고 되돌릴 수 없어요. 계속하려면 가입한 이메일을 써 주세요.'), mail,
     act('계정 지우기', async () => { try { await post('/api/auth/delete', {confirm: mail.value.trim()}); forget(); app.user = null; app.header(); app.go('home'); } catch (e) { says.textContent = e.message; } }, 'trash'));
-  page.append(h(1, `${app.user.name} 님`), p(`${app.user.email}${google ? ' Google 계정으' : '으'}로 로그인했어요. 코치 노트와 학습 플랜이 이 계정에 저장돼서 다른 기기에서도 이어 할 수 있어요.`),
+  page.append(h(1, `${app.user.name} 님`), p(`${app.user.email}${google ? ' Google 계정으' : '으'}로 로그인했어요. 기록과 연습이 이 계정에 저장돼서 다른 기기에서도 이어 할 수 있어요.`),
     out, act('계정을 지우고 싶어요', () => { gone.hidden = !gone.hidden; }, 'trash', 'quiet'), gone, says);
 }
 
 let joining = false;
 export default app => {
   const page = el('div', {className: 'narrow'}), says = alertLine(); says.setAttribute('role', 'alert');
-  if (app.user) { mine(app, page, says); return [page]; }
+  if (app.user) { mine(app, page, says); page.append(rest(app)); return [page]; }
   if (app.known === 'wait') { page.append(h(1, '로그인'), p('로그인 상태를 확인하고 있어요.')); return [page]; }
   if (app.known === 'fail') { page.append(h(1, '로그인'), p('지금은 로그인을 확인하지 못했어요. 기록은 이 브라우저에 안전하게 남아 있어요.'), act('다시 확인하기', () => { app.known = 'wait'; app.render(); app.hello(); }, 'redo')); return [page]; }
   if (!app.server.accounts) { page.append(h(1, '로그인'), p('이 화면에서는 로그인을 쓸 수 없어요. 기록은 이 브라우저에 저장돼요.')); return [page]; }
@@ -35,7 +40,7 @@ export default app => {
   const enter = async (path, body) => {
     says.textContent = '';
     try {
-      const {user, linked} = await post(path, body); app.user = user; await connect(user); app.header(); app.go(S.plan || S.notes.length ? 'home' : 'plan');
+      const {user, linked} = await post(path, body); app.user = user; await connect(user); app.header(); app.go('home');
       if (linked) app.flash('이제 이 계정은 Google로 로그인해요. 예전 비밀번호는 더 쓰지 않아도 돼요.');
     } catch (e) { says.textContent = e.message + (canGoogle && path.endsWith('/login') && /비밀번호가 맞지/.test(e.message) ? ' ' + mailHint : ''); }
   };
@@ -46,7 +51,7 @@ export default app => {
   const g = el('div', {className: 'google'});
   page.append(h(1, joining ? '가입하기' : '로그인'), p(`기존 EasyMate 회원은 쓰던 계정 그대로 로그인하면 돼요.${canGoogle ? ' Google로 한 번 들어온 계정은 다음부터도 Google로 로그인해요.' : ''}`), g, form,
     act(joining ? '이미 계정이 있어요' : '처음이에요. 가입할게요', () => { joining = !joining; app.render(); }, 'user', 'quiet'));
-  if (canGoogle) googleButton(g, app.server.googleClientId, credential => enter('/api/auth/google', {credential})); return [page];
+  page.append(rest(app)); if (canGoogle) googleButton(g, app.server.googleClientId, credential => enter('/api/auth/google', {credential})); return [page];
 };
 let script;
 function googleButton(node, client_id, done) {

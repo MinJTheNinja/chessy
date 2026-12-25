@@ -54,7 +54,7 @@ export default (app, id) => {
     app.status(d.goal === 'draw' ? '비겼어요. 성공이에요.' : d.goal === 'promote' ? '승진했어요. 성공이에요.' : '체크메이트! 성공이에요.');
     if (d.goal === 'draw') talk.coach(drawn(c, taken), {speak: false}); talk.coach(d.done, {face: 'coach1'});
     const rest = DRILLS.find(x => !did(x.id)), next = upNext(app) || (rest && [rest.name, () => app.go('basics', rest.id), 'next']);
-    if (!reward(app, track('drill', t => t.id === d.id))) talk.offer(next, ['한 번 더 해 보기', again, 'redo', next ? 'quiet' : ''], ['배우기로', () => app.go('learn'), 'learn', 'quiet']);
+    if (!reward(app, track('drill', t => t.id === d.id))) talk.offer(next, ['한 번 더 해 보기', again, 'redo', next ? 'quiet' : ''], ['연습으로', () => app.go('learn'), 'puzzle', 'quiet']);
   };
   /* 끝났으면 결과를 말하고 true */
   const ended = () => {

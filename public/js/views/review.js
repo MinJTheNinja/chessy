@@ -111,7 +111,7 @@ export function again(app, {fen, m, note, lead, gid, ply, src, next, more = []})
 // 마지막에 남기는 한마디. 다음 대국에서 바로 해 볼 수 있는 것만 적는다
 const TIP = {hanging: '두기 전에 아무도 지키지 않는 기물이 있는지, 내 것과 상대 것을 한 번씩만 훑어보세요.', trade: '잡고 잡히는 순서를 끝까지 세고, 마지막에 누가 더 남는지 보세요.', mate: '체크할 수 있는 수가 보이면 킹이 달아날 칸부터 세어 보세요.', fork: '한 번에 둘을 노릴 수 있는 칸이 있는지, 나이트부터 살펴보세요.', pin: '같은 줄에 기물 둘이 겹쳐 있으면 멈춰서 한 번 더 보세요.', skewer: '킹이나 퀸 뒤에 무엇이 서 있는지 살펴보세요.', backRank: '킹이 폰에 갇혀 있으면 맨 끝줄부터 살펴보세요.', discovered: '기물 하나가 비키면 어떤 길이 열리는지 떠올려 보세요.', deflection: '무엇이 그 칸을 지키고 있는지, 그 기물을 끌어낼 수 있는지 보세요.', calc: '체크와 잡기부터 차례로, 두 수만 더 따져 보세요.', plan: '당장 잡을 것이 없으면 가장 안 움직인 기물부터 좋은 자리로 옮기세요.'};
 function step(app) {
-  return upNext(app) || (S.plan ? ['다음 학습 플랜 짜기', () => { makePlan(); app.go('plan'); }, 'plan'] : ['내 학습 플랜 만들기', () => app.go('plan'), 'plan']);
+  return upNext(app) || (S.plan ? ['다음 연습 짜기', () => { makePlan(); app.go('home'); }, 'plan'] : ['내 연습 보러 가기', () => app.go('home'), 'plan']);
 }
 /* 볼 것이 없을 때 그 자리에서 다른 화면으로. render 안에서 바로 옮기면 제목이 어긋난다 */
 export const instead = (app, v) => queueMicrotask(() => { history.replaceState(null, '', app.path(v)); app.view = v; app.arg = null; app.render(); });

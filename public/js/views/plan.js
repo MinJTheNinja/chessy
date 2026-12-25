@@ -20,8 +20,8 @@ function trend() { // 내 Elo가 걸어온 길
 export default app => {
   if (!S.me.elo) { S.me.elo = 800; S.me.goal = 1000; }
   S.me.goal ||= S.me.elo + 200; let edited = false; const page = el('div', {className: 'wide plan'}), redo = el('div', {className: 'line'});
-  const remake = () => { if (!S.me.known || edited) setElo(S.me.elo, true); makePlan(); app.render(); scrollTo(0, 0); };
-  const touch = () => { edited = true; save(); redo.replaceChildren(el('button', {type: 'button', className: 'main', textContent: S.plan ? '바뀐 내용으로 다시 짜기' : '학습 플랜 만들기', onclick: remake})); };
+  const remake = () => { if (!S.me.known || edited) setElo(S.me.elo, true); makePlan(); app.go('home'); };
+  const touch = () => { edited = true; save(); redo.replaceChildren(el('button', {type: 'button', className: 'main', textContent: S.plan ? '바뀐 내용으로 다시 짜기' : '연습 만들기', onclick: remake})); };
   const goal = [journey({elo: Math.min(S.me.elo, 2300), goal: Math.min(S.me.goal, 2400), onchange: v => { S.me.elo = v.elo; S.me.goal = v.goal; touch(); }}),
     el('p', {className: 'sentence'}, '하루에 ', choice('하루 연습 시간', [[10, '10분'], [20, '20분'], [30, '30분']], S.me.minutes, v => { S.me.minutes = +v; touch(); }), ' 정도 연습할게요.'), redo];
   const hint = p('폰은 지금의 나, 퀸은 목표예요. 끌어서 옮겨 보세요.', 'small');
@@ -36,8 +36,8 @@ export default app => {
     if (i === now) return el('div', {}, d.map(item));
     return el('p', {className: 'later'}, el('span', {className: 'sr', textContent: `${NTH[i]} 번째 연습. `}), doneDay(d) ? `${d.map(taskText).join(', ')}. 마쳤어요.` : d.map(taskText).join(', '));
   };
-  page.append(h(1, now < 0 ? '플랜을 끝까지 마쳤어요' : `${NTH[now]} 번째 연습을 할 차례예요`));
-  if (now < 0) page.append(p('그동안 쌓인 코치 노트를 다시 읽고 다음 연습을 짜 줄게요.'), el('button', {type: 'button', className: 'main', textContent: '다음 플랜 만들기', onclick: remake}));
+  page.append(h(1, now < 0 ? '일곱 번의 연습을 모두 마쳤어요' : '일곱 번의 연습'));
+  if (now < 0) page.append(p('그동안 쌓인 기록을 다시 읽고 다음 연습을 짜 줄게요.'), el('button', {type: 'button', className: 'main', textContent: '다음 플랜 만들기', onclick: remake}));
   page.append(el('ol', {className: 'path'}, P.days.map((d, i) => el('li', {className: doneDay(d) ? 'did' : i === now ? 'now' : ''}, el('span', {className: 'dot', aria: {hidden: 'true'}}, doneDay(d) ? icon('check') : el('b', {textContent: i + 1})), day(d, i)))), why);
   const t = trend(); if (t) page.append(h(2, '내 Elo가 걸어온 길', 'gap'), t);
   page.append(h(2, '목표나 시간을 바꾸고 싶다면', 'gap'), hint, ...goal);

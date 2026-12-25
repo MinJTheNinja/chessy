@@ -3,7 +3,7 @@ import {el, h, p, act, img, icon, wait, calm} from '../ui.js';
 import {S, save} from '../state.js';
 import {mini} from '../board.js';
 import {THEMES, doing, practice, josa} from '../words.js';
-import {weak} from '../notes.js';
+import {weak, dueNotes} from '../notes.js';
 import {track, skipRules, newcomer} from '../plan.js';
 import {reward, upNext} from '../reward.js';
 import {uci} from '../tactics.js';
@@ -39,21 +39,32 @@ function tactics(app) {
 const row = (name, what, done, go) => el('li', {}, el('button', {type: 'button', onclick: go}, el('b', {textContent: name}), done && icon('check'), done && el('span', {className: 'sr', textContent: '해 봤어요'}), what && el('span', {textContent: what})));
 
 let open = null; // 열려 있는 장. 7은 마지막 장면, 그 뒤는 EXTRA
+/* 연습 첫 화면은 갈 곳을 고르는 목록 하나다. 고르면 그 안에서만 이어진다 */
+const place = (piece, name, what, go) => el('li', {}, el('button', {type: 'button', onclick: go}, el('span', {className: 'tile'}, img(piece)), el('span', {className: 'say'}, el('b', {textContent: name}), el('span', {textContent: what})), icon('next')));
 export function learn(app) {
-  const walk = i => { open = i; app.go('trip'); }, over = S.chapter >= LAST, first = newcomer(), picked = weak().some(w => w.w > .3 && practice(w.k) === w.k);
-  const extra = i => el('button', {type: 'button', className: 'say-link', textContent: EXTRA[i].h, onclick: () => walk(LAST + 1 + i)});
-  const road = [lane(S.chapter, walk),
-    el('div', {className: 'line'}, act(over ? '여정 다시 걷기' : S.chapter ? `${S.chapter + 1}장 이어서 걷기` : '첫걸음 떼기', () => walk(over ? 0 : S.chapter), 'next', first ? '' : 'quiet'), first && act('규칙은 이미 알아요', () => { skipRules(); app.render(); app.flash('여정은 맨 아래로 옮겼어요. 궁금한 장만 골라 봐도 돼요.'); }, 'check', 'quiet')),
-    el('p', {className: 'sentence'}, '대국에서 처음 보면 놀라는 규칙도 있어요. ', extra(0), ', ', extra(1), ', ', extra(2), '도 짧게 해 볼 수 있어요.')];
-  const tactic = [p(picked ? '내가 자주 놓친 것부터 적었어요. 이름을 누르면 판에서 바로 보여 줘요.' : '이름을 누르면 판에서 바로 보여 줘요.'), tactics(app)];
-  const more = [h(2, '앞선 판을 끝까지 이기기', 'gap'), p('기물이 앞서도 끝내지 못하면 비겨요. 컴퓨터가 끝까지 버티는 다섯 국면이에요.'),
-    el('ul', {className: 'rows'}, DRILLS.map(d => row(d.name, d.what, did(d.id), () => app.go('basics', d.id)))),
-    h(2, '명경기로 배우는 계획', 'gap'),
-    el('div', {className: 'show-row'}, mini(at(30).fen, ['b3b8'], ['b3']), el('div', {}, h(3, '오페라 게임, 1858년 파리'), p('폴 모피가 극장 특별석에서 둔 열일곱 수예요. 중요한 순간마다 멈춰서 먼저 골라 보고, 모피의 생각과 견줘 봐요.'), act('특별석으로 들어가기', () => app.go('opera'))))];
-  // 규칙을 배우는 사람에게는 여정이 먼저, 이미 아는 사람에게는 전술이 먼저다
-  return [el('div', {className: 'wide'}, first
-    ? [h(1, '규칙은 한칸이와 걸으며 배워요'), p('한칸이는 폰이에요. 여덟 번째 줄까지 걸어가 퀸이 되는 동안 룩, 비숍, 나이트를 만나고 체크와 체크메이트까지 배워요.'), ...road, h(2, '자주 쓰는 전술', 'gap'), ...tactic, ...more]
-    : [h(1, '자주 쓰는 전술부터 익혀요'), ...tactic, ...more, h(2, '규칙이 헷갈릴 때', 'gap'), p('폰 한칸이가 퀸이 될 때까지 함께 걷는 일곱 장이에요. 필요한 장만 골라 봐도 돼요.'), ...road])];
+  const inside = {tactics: tacticPage, ends: endPage, rules: rulePage}[app.arg];
+  if (inside) return [el('div', {className: 'wide'}, act('연습', () => app.go('learn'), 'prev', 'quiet crumb'), ...inside(app))];
+  const due = dueNotes(5), first = newcomer(), to = k => () => app.go('learn', k);
+  const rules = place('han', first ? '한칸이와 규칙 배우기' : '규칙 다시 보기', first ? `일곱 장 가운데 ${S.chapter + 1}장부터 걸어요` : '움직이는 법부터 캐슬링, 앙파상까지', to('rules'));
+  return [el('div', {className: 'wide hub'}, h(1, '무엇을 연습할까요?'), el('ul', {className: 'places'}, ...[
+    first && rules,
+    due.length && place('wk', '내가 놓친 장면', '때가 되어 다시 꺼내 온 장면이에요', () => app.go('puzzle', 'mine')),
+    place('wn', '실력에 맞는 퍼즐', '지금 Elo에 맞는 문제를 하나씩 풀어요', () => app.go('puzzle')),
+    place('bb', '전술 하나씩', '포크, 핀, 메이트를 골라서 익혀요', to('tactics')),
+    place('wr', '이긴 판 끝내기', '앞선 판을 컴퓨터와 끝까지 둬요', to('ends')),
+    place('bq', '명경기 따라 두기', '1858년 파리, 오페라 게임', () => app.go('opera')),
+    !first && rules].filter(Boolean)))];
+}
+function tacticPage(app) {
+  const picked = weak().some(w => w.w > .3 && practice(w.k) === w.k);
+  return [h(1, '전술 하나씩'), p(picked ? '내가 자주 놓친 것부터 적었어요. 이름을 누르면 판에서 보여 줘요.' : '이름을 누르면 판에서 보여 줘요.'), tactics(app)];
+}
+const endPage = app => [h(1, '이긴 판 끝내기'), p('기물이 앞서도 끝내지 못하면 비겨요. 컴퓨터가 끝까지 버티는 다섯 국면이에요.'), el('ul', {className: 'rows'}, DRILLS.map(d => row(d.name, d.what, did(d.id), () => app.go('basics', d.id))))];
+function rulePage(app) {
+  const walk = i => { open = i; app.go('trip'); }, over = S.chapter >= LAST, first = newcomer();
+  return [h(1, '규칙은 한칸이와 배워요'), p('한칸이는 폰이에요. 여덟 번째 줄까지 걸어가 퀸이 되는 동안 규칙을 하나씩 만나요.'), lane(S.chapter, walk),
+    el('div', {className: 'line'}, el('button', {type: 'button', className: 'main', textContent: over ? '처음부터 다시 걷기' : `${S.chapter + 1}장 걷기`, onclick: () => walk(over ? 0 : S.chapter)}), first && act('규칙은 이미 알아요', () => { skipRules(); app.go('learn'); }, 'check', 'quiet')),
+    h(2, '대국에서 처음 보면 놀라는 규칙', 'gap'), el('ul', {className: 'rows'}, EXTRA.map((x, i) => row(x.h, '', did(x.id), () => walk(LAST + 1 + i))))];
 }
 
 /* 한 장을 걷는다. 노란 칸에 닿을 때마다 다음 대사로 넘어가고, 다 걸으면 finish */
@@ -87,17 +98,17 @@ export function trip(app) {
     talk.coach('제가 퀸이 됐어요! 킹이 공격받는데 피할 칸도, 막을 기물도, 저를 잡을 기물도 없죠? 그게 체크메이트예요. 이제부터는 제가 코치로 함께할게요.', {face: 'coach1'});
     track('trip', () => true, LAST); const game = [S.games.length ? '한 판 두기' : '첫 대국 두기', () => { if (!S.games.length) S.setup.elo = 450; app.go('play', S.game ? null : 'new'); }, 'play'];
     // 플랜이 있으면 다음 과제가 다음 할 일이다
-    talk.offer(upNext(app) || game, [`${josa(EXTRA[0].h, '과', '와')} 비기는 규칙도 볼래요`, () => { open = LAST + 1; app.render(); }, 'learn', 'quiet'], !S.plan && ['내 학습 플랜 만들기', () => app.go('plan'), 'plan', 'quiet'], ['여정 다시 걷기', () => { open = 0; app.render(); }, 'redo', 'quiet']); return;
+    talk.offer(upNext(app) || game, [`${josa(EXTRA[0].h, '과', '와')} 비기는 규칙도 볼래요`, () => { open = LAST + 1; app.render(); }, 'learn', 'quiet'], ['여정 다시 걷기', () => { open = 0; app.render(); }, 'redo', 'quiet']); return;
   }
   const c = TRIP[ch]; talk.put(h(1, `${ch + 1}장. ${c.h}`));
-  if (!ch && !S.chapter && !S.rules) talk.offer(['규칙은 이미 알아요. 건너뛸게요', () => { skipRules(); app.go(S.plan ? 'plan' : 'play'); }, 'next', 'quiet']);
+  if (!ch && !S.chapter && !S.rules) talk.offer(['규칙은 이미 알아요. 건너뛸게요', () => { skipRules(); app.go(S.plan ? 'home' : 'play'); }, 'next', 'quiet']);
   steps(app, c, () => { open = ch + 1; if (open > S.chapter) { S.chapter = open; save(); track('trip', () => true, open); } app.render(); });
 }
 function extra(app, i) {
   const {talk} = app, c = EXTRA[i], next = EXTRA[i + 1]; talk.head.append(h(1, c.h));
   steps(app, c, () => {
     mark(c.id); app.status(''); talk.coach(c.end, {face: 'coach1'});
-    talk.offer(next && [next.h, () => { open++; app.render(); }, 'next'], ['배우기로', () => app.go('learn'), 'learn', next ? 'quiet' : ''], !next && ['한 판 두기', () => app.go('play'), 'play']);
+    talk.offer(next && [next.h, () => { open++; app.render(); }, 'next'], ['연습으로', () => app.go('learn'), 'puzzle', next ? 'quiet' : ''], !next && ['한 판 두기', () => app.go('play'), 'play']);
   });
 }
 export const leaveTrip = () => { open = null; };

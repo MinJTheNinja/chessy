@@ -15,16 +15,16 @@ const PAGES = {
   '/': ['EasyMate | 두는 이유까지 배우는 AI 체스 코치', '체스를 처음 배우는 사람부터 다음 수가 막막한 사람까지. 내 Elo에 맞는 상대와 두고, 수를 둔 이유를 말하면 AI 코치가 부족한 곳을 찾아 학습 플랜을 만들어 줘요. 이지메이트.'],
   '/play': ['Elo를 정해 컴퓨터와 체스 두기 | EasyMate', '상대의 Elo를 직접 정하고, 두는 이유를 말하면서 배우는 체스 대국.'],
   '/puzzle': ['내 약점에 맞춘 체스 퍼즐 | EasyMate', '포크, 핀, 스큐어, 메이트. 내 대국에서 자주 놓친 전술부터 풀어요.'],
-  '/learn': ['체스 규칙과 전술 배우기 | EasyMate', '한칸이와 함께 폰이 퀸이 될 때까지 일곱 장으로 배우는 체스 규칙.'],
+  '/learn': ['체스 전술과 규칙 연습 | EasyMate', '한칸이와 함께 폰이 퀸이 될 때까지 일곱 장으로 배우는 체스 규칙.'],
   '/trip': ['한칸이와 배우는 체스 규칙 | EasyMate', '기물의 움직임부터 체크메이트까지 이야기로 배워요.'],
   '/opera': ['오페라 게임, 1858년 파리 | EasyMate', '폴 모피의 명경기를 직접 두어 보며 배워요.'],
-  '/plan': ['내 Elo로 만드는 체스 학습 플랜 | EasyMate', '지금 Elo와 목표, 코치 노트를 합쳐 일곱 번의 연습을 짜 줘요.'],
-  '/notes': ['코치 노트 | EasyMate', 'Chess.com과 Lichess 대국을 아이디로 불러와 약점을 찾아요.'],
+  '/plan': ['내 Elo로 만드는 체스 연습 | EasyMate', '지금 Elo와 목표, 지난 기록을 합쳐 일곱 번의 연습을 짜 줘요.'],
+  '/notes': ['내 기록 | EasyMate', 'Chess.com과 Lichess 대국을 아이디로 불러와 약점을 찾아요.'],
   '/moment': ['다시 보기 | EasyMate', '아쉬웠던 한 수를 코치와 다시 이야기해요.'],
   '/review': ['대국 되짚기 | EasyMate', '둔 대국을 한 수씩 다시 보며 중요한 순간을 다시 풀어요.'],
   '/basics': ['체스 기초 마무리 연습 | EasyMate', '룩 둘, 퀸, 룩 하나, 폰으로 이기는 법을 컴퓨터와 끝까지 두며 익혀요.'],
   '/about': ['팀과 활동 소개 | EasyMate', 'EasyMate를 만드는 고등학생 팀과 처인성문화제, 포은문화제 활동.'],
-  '/account': ['내 계정 | EasyMate', '로그인하면 코치 노트와 학습 플랜을 다른 기기에서도 이어 할 수 있어요.'],
+  '/account': ['내 계정 | EasyMate', '로그인하면 기록과 연습을 다른 기기에서도 이어 할 수 있어요.'],
 };
 const CSP = ["default-src 'self'", "script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client", "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style", "font-src 'self'", "img-src 'self' data: https://*.googleusercontent.com", `connect-src 'self' https://accounts.google.com/gsi/ ${config.posthogHost}`, "frame-src https://accounts.google.com/gsi/", "media-src 'self' blob:", "worker-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"].join('; ');
 const SECURITY = {'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'content-security-policy': CSP, 'cross-origin-opener-policy': 'same-origin-allow-popups', 'permissions-policy': 'microphone=(self), camera=(), geolocation=()', ...(config.production ? {'strict-transport-security': 'max-age=31536000'} : {})};

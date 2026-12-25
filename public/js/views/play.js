@@ -1,5 +1,5 @@
 import {Chess} from '../../vendor/chess.js';
-import {el, h, p, tool, choice, wait, calm} from '../ui.js';
+import {el, h, p, tool, icon, choice, wait, calm} from '../ui.js';
 import {S, save} from '../state.js';
 import {ruler} from '../ruler.js';
 import {facts, reply, analyse, look, ahead, warm, watchEngine} from '../engine.js';
@@ -23,10 +23,10 @@ function begin() { const s = S.setup; S.game = {id: Date.now().toString(36), t: 
 
 function setup(app) {
   const {board, talk} = app; app.node.classList.add('setting'); board.set(new Chess().fen()); if (!S.game && S.me.known && !S.games.length && S.setup.elo === 800) S.setup.elo = opponent(S.me.elo);
-  talk.put(h(1, '어떤 상대와 둘까요?'), p('자를 끌어서 상대의 Elo를 정해 주세요.', 'small'), ruler({min: MIN, max: MAX, value: S.setup.elo, label: '상대 Elo', onchange: v => { S.setup.elo = v; save(); }}),
+  talk.put(h(1, '어떤 상대와 둘까요?'), ruler({min: MIN, max: MAX, value: S.setup.elo, label: '상대 Elo', onchange: v => { S.setup.elo = v; save(); }}),
     el('p', {className: 'sentence'}, choice('내 기물', [['w', '흰 기물'], ['b', '검은 기물'], ['r', '아무 기물']], S.setup.me, v => { S.setup.me = v; save(); }), '로 두고, 코치는 ', choice('코치가 이유를 묻는 때', [['key', '중요한 순간에만'], ['all', '모든 수마다'], ['no', '묻지 말고 끝난 뒤에']], S.setup.ask, v => { S.setup.ask = v; save(); }), ' 이유를 이야기해요.'),
     el('button', {type: 'button', className: 'main', textContent: '대국 시작', onclick: () => { begin(); app.render(); board.focus(); }}),
-    p('상대의 Elo는 체스 엔진끼리 둔 대국으로 맞춘 추정값이에요. Chess.com이나 Lichess 점수와는 다를 수 있어요.', 'small tail'));
+    p('상대의 Elo는 추정값이라 Chess.com이나 Lichess 점수와 다를 수 있어요.', 'small tail'));
 }
 
 /* 코치의 한마디. 엔진 없이 지금 판만 보고 할 일을 하나 짚는다. 수를 알려 주지는 않는다 */
@@ -65,6 +65,11 @@ function game(app) {
   }, 'hint');
   const flip = tool('판 돌리기', () => { board.flip = !board.flip; board.draw(); }, 'flip');
   const quit = tool('기권', () => { if (quit.dataset.sure) { G.quit = true; delete G.pending; save(); app.render(); } else { quit.dataset.sure = 1; talk.coach('한 번 더 누르면 기권해요.', {speak: false}); setTimeout(() => delete quit.dataset.sure, 4000); } }, 'resign');
+
+  // 자주 쓰는 둘만 꺼내 두고 나머지는 접어 둔다. 접힌 것도 말로는 부를 수 있다
+  flip.append(el('span', {textContent: '판 돌리기'})); quit.append(el('span', {textContent: '기권'})); let opened = false;
+  const more = tool('더 보기', () => { opened = !opened; kit(); }, 'more');
+  const kit = () => { undo.hidden = hint.hidden = opened; flip.hidden = quit.hidden = !opened; more.replaceChildren(icon(opened ? 'close' : 'more')); more.setAttribute('aria-label', opened ? '접기' : '더 보기'); more.title = opened ? '접기' : '더 보기'; more.setAttribute('aria-expanded', opened); return [undo, hint, flip, quit, more]; };
 
   const count = () => (G.me === 'w' ? G.mv.length + 1 : G.mv.length) >> 1; // 지금까지 내가 둔 수
   const topic = (i, m, ask) => ({fen: fens[i] ?? c.fen(), m, ply: i, gid: G.id, scene: 'game', src: SRC, ask});
@@ -114,7 +119,7 @@ function game(app) {
   };
   const next = async () => {
     list(); if (over()) { save(); await Promise.all([wait(calm.matches ? 0 : 700), Promise.race([Promise.all(marks), wait(3000)])]); if (alive()) app.render(); return; }
-    app.tools(undo, hint, flip, quit); settle();
+    app.tools(...kit()); settle();
     if (mine()) {
       if (last) app.says.replaceChildren(shown(`상대 ${say(last)}, 내 차례`.replace(/(으로|로)(?=,)/, '')), sr(`상대 ${spoken(last)} 내 차례예요.`)); else app.status('내 차례예요.');
       lead(); board.onMove = chosen; ahead(c.fen()); return; // 둘 때 기다리지 않게 미리 읽어 둔다
@@ -126,7 +131,7 @@ function game(app) {
   if (!mine() && !G.mv.length) lead();
   // 두다가 새로고침했다면 그 수부터 이어 간다
   const held = mine() && G.pending && c.moves({verbose: true}).find(m => uci(m) === G.pending); if (!held) return next();
-  list(); settle(); app.tools(undo, hint, flip, quit); chosen(held);
+  list(); settle(); app.tools(...kit()); chosen(held);
 }
 
 /* 끝난 판을 기록하고 되짚기로 넘긴다 */
@@ -139,6 +144,6 @@ function finish(app, G, c, fens) {
     if (long || end === 'mate') { S.games.unshift(g = fresh); if (!S.me.known) { G.first = Math.max(400, Math.round((G.elo + (win ? 100 : lose ? -150 : 0) - (G.helped ? 100 : 0)) / 50) * 50); setElo(G.first); } else if (!G.helped) G.delta = rate(G.elo, score); G.tracked = track('game'); }
     save();
   }
-  const elo = G.first ? `이 한 판으로 보면 지금 Elo는 ${G.first}쯤이에요. 학습 플랜에서 언제든 고칠 수 있어요.` : G.delta ? `내 Elo는 ${josa(String(S.me.elo), '이에요', '예요')}. 이번 판으로 ${G.delta > 0 ? '+' : ''}${G.delta} 바뀌었어요.` : G.helped && long ? '무르기나 힌트를 쓴 판이라 Elo는 그대로 뒀어요.' : '';
+  const elo = G.first ? `이 한 판으로 보면 지금 Elo는 ${G.first}쯤이에요. 연습 목표 화면에서 언제든 고칠 수 있어요.` : G.delta ? `내 Elo는 ${josa(String(S.me.elo), '이에요', '예요')}. 이번 판으로 ${G.delta > 0 ? '+' : ''}${G.delta} 바뀌었어요.` : G.helped && long ? '무르기나 힌트를 쓴 판이라 Elo는 그대로 뒀어요.' : '';
   review(app, g || fresh, {ended: true, line: elo, short: !long && end !== 'mate'});
 }

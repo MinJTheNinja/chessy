@@ -18,13 +18,15 @@ const STAGES = {play: ['play'], puzzle: ['puzzle'], trip: ['learn', 'trip'], ope
 const VIEWS = {...PAGES, ...STAGES}, code = {}, coming = {};
 const pull = file => coming[file] ??= FILES[file]().then(m => { code[file] = m; }).catch(e => { delete coming[file]; throw e; });
 
-const MENU = [['play', '대국'], ['puzzle', '퍼즐'], ['learn', '배우기'], ['plan', '학습 플랜'], ['notes', '코치 노트']], PARENT = {trip: 'learn', opera: 'learn', moment: 'notes', review: 'notes', basics: 'learn'};
-const TITLE = {home: 'EasyMate | 두는 이유까지 배우는 AI 체스 코치', play: '대국', puzzle: '퍼즐', learn: '배우기', trip: '한칸이의 여정', opera: '오페라 게임', plan: '학습 플랜', notes: '코치 노트', moment: '다시 보기', review: '대국 되짚기', basics: '기초 마무리', about: '팀과 활동', account: '내 계정'};
+// 자리는 넷. 나머지 화면은 모두 이 넷 가운데 하나에 딸려 있다
+const MENU = [['home', '오늘', 'plan'], ['play', '대국', 'play'], ['learn', '연습', 'puzzle'], ['notes', '기록', 'notes']], PARENT = {plan: 'home', puzzle: 'learn', trip: 'learn', opera: 'learn', basics: 'learn', moment: 'notes', review: 'notes'};
+const BACK = {...PARENT, play: 'home', account: 'home', about: 'account'}; // 왼쪽 위 화살표가 가는 곳
+const TITLE = {home: 'EasyMate | 두는 이유까지 배우는 AI 체스 코치', play: '대국', puzzle: '퍼즐', learn: '연습', trip: '한칸이의 여정', opera: '오페라 게임', plan: '일곱 번의 연습', notes: '기록', moment: '다시 보기', review: '대국 되짚기', basics: '기초 마무리', about: '팀과 활동', account: '내 계정'};
 const main = document.querySelector('#main'), top = document.querySelector('#top'), foot = document.querySelector('#foot');
 const MARK = '<svg viewBox="0 0 40 44" aria-hidden="true"><circle cx="20" cy="11" r="9.5" fill="currentColor"/><path d="M12 25h16q1 9 8 13v5H4v-5q7-4 8-13z" fill="currentColor"/><path d="M9 20.5h22v6H9zM23 25h7v11h-7z" fill="#d23a22"/></svg>';
 
 /* 뒤로 가기나 새로고침 뒤에도 같은 노트, 같은 대국을 열 수 있게 주소 기록에 열쇠만 남긴다 */
-const KEPT = ['moment', 'review', 'basics', 'puzzle'];
+const KEPT = ['moment', 'review', 'basics', 'puzzle', 'learn'];
 function pack(v, arg) {
   if (!arg || !KEPT.includes(v)) return null;
   return typeof arg === 'string' ? {text: arg} : arg.fen ? {note: arg.fen + arg.u} : arg.id ? {game: arg.id} : null;
@@ -41,9 +43,10 @@ const app = {
   path: v => app.hashOnly ? '#' + v : v === 'home' ? '/' : '/' + v,
   read() { const v = app.hashOnly ? location.hash.slice(1) : location.pathname.slice(1).replace(/\/$/, ''); return VIEWS[v] ? v : 'home'; },
   go(v, arg = null) {
+    const inside = v === 'learn' && app.view === 'learn' && arg !== app.arg; // 연습 안에서 옮겨 다닐 때도 뒤로 가기가 되게
     app.view = v; app.arg = arg; const to = app.path(v);
     // 그리다가 다른 화면으로 넘기는 것이면, 뒤로 가기로 다시 걸리지 않게 주소만 바꾼다
-    if (v !== app.read() && !drawing) { history.pushState(pack(v, arg), '', to); stats.view(); } else history.replaceState(pack(v, arg), '', to);
+    if ((v !== app.read() || inside) && !drawing) { history.pushState(pack(v, arg), '', to); stats.view(); } else history.replaceState(pack(v, arg), '', to);
     landing = true; app.render(); scrollTo(0, 0);
   },
   alive() { const v = visit; return () => v === visit; },
@@ -62,7 +65,7 @@ const app = {
       else { const nodes = code[file][name](app); if (app.view === v) main.replaceChildren(...nodes); }
     } finally { drawing = false; }
     if (app.view !== v) return; // 그리는 동안 다른 화면으로 넘어갔다
-    document.title = v === 'home' ? TITLE.home : `${TITLE[v]} | EasyMate`; app.header(); foot.hidden = staged; toBoard.hidden = !staged;
+    document.title = v === 'home' ? TITLE.home : `${TITLE[v]} | EasyMate`; app.header(); foot.hidden = !['about', 'account'].includes(v) && !document.body.classList.contains('fresh'); toBoard.hidden = !staged;
     if (!first && (landing || (had && !main.contains(document.activeElement)))) app.land(); landing = false;
   },
   /* 화면이 바뀌면 초점을 새 화면의 제목에 둔다. 스크린 리더가 제목을 읽고, 다음 Tab이 그 화면에서 이어진다 */
@@ -73,7 +76,10 @@ const app = {
   },
   broken() { landing = false; main.replaceChildren(el('div', {className: 'narrow'}, h(1, '화면을 불러오지 못했어요'), p('인터넷 연결을 확인하고 다시 불러와 주세요. 지금까지의 기록은 그대로 있어요.'), act('다시 불러오기', () => location.reload(), 'redo'))); app.header(); },
   header() {
-    const at = PARENT[app.view] || app.view, sound = S.sound ? '소리 끄기' : '소리 켜기', who = app.user ? `내 계정, ${app.user.name}` : '로그인';
+    const v = app.view, at = PARENT[v] || v, staged = Boolean(STAGES[v]), sub = v === 'learn' && app.arg, sound = S.sound ? '소리 끄기' : '소리 켜기', who = app.user ? `내 계정, ${app.user.name}` : '로그인';
+    document.body.classList.toggle('focus', staged && !app.node.classList.contains('setting')); document.body.classList.toggle('fresh', v === 'home' && Boolean(code.home?.fresh()));
+    const up = sub ? 'learn' : BACK[v]; back.hidden = !up || app.node.classList.contains('setting'); if (up) { back.href = app.path(up); back.setAttribute('aria-label', `${TITLE[up] && up !== 'home' ? TITLE[up] : '오늘'}로 돌아가기`); back.onclick = e => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); app.go(up); }; }
+    snd.hidden = !document.body.classList.contains('focus'); name();
     for (const [v, a] of links) if (v === at) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     if (snd.title !== sound) { snd.title = sound; snd.setAttribute('aria-label', sound); snd.replaceChildren(icon(S.sound ? 'sound' : 'mute')); }
     if (me.dataset.who !== who) { me.dataset.who = who; me.title = app.user ? app.user.name : '로그인'; me.setAttribute('aria-label', who); me.replaceChildren(icon('user'), app.user ? '' : el('span', {textContent: '로그인'})); }
@@ -93,7 +99,7 @@ const app = {
       if (my !== asked) return; app.known = 'fail'; if (again < 4) retry = setTimeout(() => app.hello(again + 1), [4, 10, 30, 60][again] * 1000);
     }
     const changed = before !== notes();
-    if (app.view === 'account' ? was !== app.user?.email || knew !== app.known : changed && (PAGES[app.view] || (app.view === 'review' && !app.arg))) app.render();
+    if (app.view === 'account' ? was !== app.user?.email || knew !== app.known  : (app.view === 'home' && !S.plan && S.me.known) || changed && ((app.view === 'home' && !S.plan) || PAGES[app.view] || (app.view === 'review' && !app.arg))) app.render();
   },
 };
 let asked = 0, retry, counted = false;
@@ -101,8 +107,12 @@ let asked = 0, retry, counted = false;
 const nav = (v, t, extra = {}) => el('a', {href: app.path(v), textContent: t, ...extra, onclick: e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); app.go(v); }});
 const brand = nav('home', '', {className: 'brand', aria: {label: 'EasyMate 홈'}}); brand.innerHTML = MARK + '<span>easymate</span>';
 const snd = el('button', {type: 'button', className: 'tool', onclick: () => { toggleSound(); app.header(); }}), me = nav('account', '', {className: 'tool'});
-const links = [['home', brand], ...MENU.map(([v, t]) => [v, nav(v, t)]), ['account', me]];
-top.append(brand, el('nav', {aria: {label: '주 메뉴'}}, links.slice(1, -1).map(([, a]) => a)), el('div', {className: 'side'}, snd, me));
+const links = [...MENU.map(([v, t, i]) => { const a = nav(v, ''); a.append(icon(i), el('span', {textContent: t})); return [v, a]; }), ['account', me]];
+const back = el('a', {className: 'tool back', hidden: true}, icon('prev')), called = el('b', {className: 'called', aria: {hidden: 'true'}});
+// 휴대폰에서는 판 화면의 제목을 맨 윗줄에 보여 준다
+const name = () => { called.textContent = document.body.classList.contains('focus') ? app.talk.head.querySelector('h1')?.textContent || TITLE[app.view] : ''; };
+new MutationObserver(name).observe(app.talk.head, {childList: true, subtree: true, characterData: true});
+top.append(back, called, brand, el('nav', {aria: {label: '주 메뉴'}}, links.slice(0, -1).map(([, a]) => a)), el('div', {className: 'side'}, snd, me));
 foot.append(el('div', {}, nav('about', '팀과 활동'), el('a', {href: 'mailto:easymate.team@gmail.com', textContent: 'easymate.team@gmail.com'}), el('a', {href: 'https://www.instagram.com/easymate.official', target: '_blank', rel: 'noopener', textContent: '인스타그램'}), el('a', {href: '/vendor/README.txt', textContent: '오픈 소스 라이선스'})), p('체스 엔진 Stockfish(GPLv3), 퍼즐 Lichess 공개 데이터베이스(CC0).'));
 foot.hidden = true;
 

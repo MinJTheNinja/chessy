@@ -56,8 +56,8 @@ export function makePlan() {
   const why = [`지금 Elo ${elo}에서 목표 ${goal}까지, 하루 ${minutes}분으로 짰어요.`];
   if (left) why.push('먼저 한칸이와 걸으며 규칙을 익히고, 바로 이어서 한 판을 둬요.');
   if (strategic && !watched) why.push(`당장 잡을 것이 없는 장면에서 더 좋은 자리를 ${vague ? '가장 많이' : '자주'} 놓쳤어요. 그래서 명경기에서 계획을 읽는 연습을 ${vague && !left ? '앞쪽에 ' : ''}넣었어요.`);
-  if (seen.length) why.push(`코치 노트에 ${josa(seen.map((k, i) => i < seen.length - 1 ? josa(themeName(k), '과', '와') : themeName(k)).join(' '), '이', '가')} ${seen.every(often) ? '자주 나와서' : '적혀 있어서'} ${vague ? '퍼즐은 그것부터' : '먼저'} 넣었어요.${few ? ' 아직 기록이 적으니 몇 판 더 두고 다시 짜면 나에게 더 맞아요.' : ''}`);
-  else why.push(`${few ? '아직 코치 노트에 기록이 적어서' : '코치 노트에 눈에 띄게 되풀이된 전술이 없어서'} ${left ? '전술은 ' : ''}이 Elo에서 먼저 익히면 좋은 ${josa(themeName(a), '과', '와')} ${themeName(b)}부터 시작해요.`);
+  if (seen.length) why.push(`지난 기록에 ${josa(seen.map((k, i) => i < seen.length - 1 ? josa(themeName(k), '과', '와') : themeName(k)).join(' '), '이', '가')} ${seen.every(often) ? '자주 나와서' : '적혀 있어서'} ${vague ? '퍼즐은 그것부터' : '먼저'} 넣었어요.${few ? ' 아직 기록이 적으니 몇 판 더 두고 다시 짜면 나에게 더 맞아요.' : ''}`);
+  else why.push(`${few ? '아직 기록이 적어서' : '기록에 눈에 띄게 되풀이된 전술이 없어서'} ${left ? '전술은 ' : ''}이 Elo에서 먼저 익히면 좋은 ${josa(themeName(a), '과', '와')} ${themeName(b)}부터 시작해요.`);
   why.push('앞선 판을 끝까지 이기도록 기초 마무리도 사이에 넣었어요.');
   if (h) why.push(`말해 준 이유들을 보면 ${habitText(h)} 그래서 수마다 이유를 말하는 대국을 넣었어요.`);
   S.plan = {t: Date.now(), elo, goal, minutes, focus: [a, b, c], why, days: days.map(d => d.filter(Boolean)), coach: ''}; S.planNo++; save(); return S.plan;

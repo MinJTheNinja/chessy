@@ -8,7 +8,7 @@ export const upNext = app => { const t = nextTask(); return t ? [taskText(t), ()
 export function reward(app, hit, ...more) {
   if (!hit) return false;
   const {talk} = app, next = !hit.day && upNext(app);
-  talk.coach(hit.all ? '학습 플랜을 끝까지 마쳤어요!' : hit.day ? '이번 연습을 모두 마쳤어요. 플랜에 표시해 뒀어요.' : `플랜의 ‘${taskText(hit.task)}’도 마쳤어요.`, {speak: false});
-  talk.offer(next || ['학습 플랜 보기', () => app.go('plan'), 'plan'], ...more);
+  talk.coach(hit.all ? '일곱 번의 연습을 끝까지 마쳤어요!' : hit.day ? '이번 연습을 모두 마쳤어요. 다음 연습은 언제 와도 기다리고 있어요.' : `오늘 연습의 ‘${taskText(hit.task)}’도 마쳤어요.`, {speak: false});
+  talk.offer(next || ['오늘 화면으로', () => app.go('home'), 'plan'], ...more);
   return true;
 }

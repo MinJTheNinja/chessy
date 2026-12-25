@@ -1,28 +1,78 @@
-import {el, h, p, act, icon, img} from '../ui.js';
-import {S} from '../state.js';
+import {el, h, p, act, icon} from '../ui.js';
+import {S, save} from '../state.js';
 import {mini} from '../board.js';
 import {ruler} from '../ruler.js';
-import {setElo} from '../notes.js';
-import {today, taskText, taskLeft, doneTask, makePlan} from '../plan.js';
+import {setElo, dueNotes} from '../notes.js';
+import {today, taskText, taskLeft, doneDay, makePlan, nextTask} from '../plan.js';
+import {THEMES} from '../words.js';
+import {TRIP, at} from '../story.js';
+import {drill} from '../endings.js';
 import {start} from './plan.js';
 
+const NTH = ['첫', '두', '세', '네', '다섯', '여섯', '일곱'];
 const SHOW = 'r3kbnr/ppp2ppp/2n5/1N1q4/3P4/5N2/PPP2PPP/R1BQK2R w KQkq - 0 1'; // 나이트가 c7로 뛰면 킹과 룩을 함께 노린다
-export default app => {
-  const hero = el('section', {className: 'hero'}), box = el('div', {className: 'hero-in'}); hero.append(box);
-  const i = today();
-  if (i >= 0) box.append(h(1, i ? '이어서 둬 볼까요?' : '첫 연습을 시작해요'), p(`학습 플랜의 ${['첫', '두', '세', '네', '다섯', '여섯', '일곱'][i]} 번째 연습이에요.`), el('ul', {className: 'todo'}, S.plan.days[i].map(t => el('li', {className: doneTask(t) ? 'did' : ''}, act(taskText(t) + (taskLeft(t) ? ` (${taskLeft(t)})` : ''), () => start(app, t), doneTask(t) ? 'check' : 'next')))), act('다른 걸 하고 싶어요. 바로 한 판 둘게요', () => app.go('play'), 'play', 'quiet'));
-  else if (!S.plan && !S.rules && S.me.known && S.chapter < 7 && !S.games.length && S.me.elo < 600) box.append(h(1, S.chapter ? '여정을 이어서 걸을까요?' : '한칸이가 기다리고 있어요'), p(S.chapter ? `${S.chapter}장까지 걸었어요. 일곱 장을 마치면 첫 대국을 둘 수 있어요.` : '폰 한칸이와 일곱 장을 걸으며 규칙을 배워요.'), el('button', {type: 'button', className: 'main', textContent: `${S.chapter + 1}장 걷기`, onclick: () => app.go('trip')}), act('규칙은 알아요. 바로 한 판 둘게요', () => app.go('play'), 'play', 'quiet'));
-  else if (S.me.known) box.append(h(1, S.plan ? '플랜을 모두 마쳤어요' : '이제 플랜을 짜 볼까요?'), p(S.planNo ? '지금 Elo와 코치 노트를 다시 읽고 다음 일곱 번의 연습을 짜 줄게요.' : '지금 Elo와 코치 노트로 일곱 번의 연습을 짜 줄게요.'), el('button', {type: 'button', className: 'main', textContent: '새 학습 플랜 만들기', onclick: () => { makePlan(); app.go('plan'); }}), act('바로 한 판 둘게요', () => app.go('play'), 'play', 'quiet'));
-  else {
-    let v = 800; box.append(h(1, '두는 이유까지 배우는 체스'), p('지금 실력에 맞는 상대와 두면서 왜 그렇게 뒀는지 말해 보세요. AI\u00a0코치가 듣고 부족한 곳을 찾아 학습 플랜을 짜 줘요.'),
-      el('div', {className: 'ask-elo'}, el('b', {textContent: '지금 내 Elo는'}), ruler({min: 400, max: 2400, value: v, label: '지금 내 Elo', onchange: x => v = x})),
-      el('div', {className: 'line'}, el('button', {type: 'button', className: 'main', textContent: '내 학습 플랜 만들기', onclick: () => { setElo(v); makePlan(); app.go('plan'); }})),
-      el('div', {className: 'line'}, act('Elo를 몰라요. 한 판 두고 정할게요', () => app.go('play'), 'play', 'quiet'), act('체스가 처음이에요', () => { setElo(450); app.go('trip'); }, 'learn', 'quiet')));
+const main = (t, f) => el('button', {type: 'button', className: 'main', textContent: t, onclick: f});
+
+/* 아직 아무것도 하지 않은 사람. 이때는 질문 하나만 보여 준다 */
+export const fresh = () => !S.me.known && !S.plan && !S.games.length && !S.game && !S.chapter;
+
+let asking = false; // Elo를 고르는 두 번째 물음
+function welcome(app) {
+  const box = el('div', {className: 'hero-in'}), hero = el('section', {className: 'hero welcome'}, box);
+  const begin = elo => { setElo(elo); makePlan(); };
+  if (asking) {
+    let v = 1000; asking = false;
+    box.append(h(1, '지금 Elo를 알려 주세요'), p('Chess.com이나 Lichess 점수를 그대로 골라도 돼요. 두면서 조금씩 맞춰져요.'), ruler({min: 400, max: 2400, value: v, label: '지금 내 Elo', onchange: x => v = x}),
+      main('시작하기', () => { begin(v); app.go('home'); }), act('아이디로 최근 대국 불러오기', () => app.go('notes'), 'import', 'quiet'), act('다시 고를게요', () => app.render(), 'prev', 'quiet'));
+    return [hero];
   }
-  return [hero, el('section', {className: 'wide show'},
-    el('div', {className: 'show-row'}, mini(SHOW, ['b5c7'], ['b5']),
-      el('div', {}, h(2, '두면서 말하면, 놓친\u00a0수가 다음 연습이 돼요'), p('예시 대화예요.', 'small'),
-        el('div', {className: 'sample'}, el('div', {className: 'u-line'}, p('킹을 안전하게 하려고 캐슬링했어요.')), el('div', {className: 'c-line'}, p('킹을 먼저 챙긴 건 좋은 습관이에요. 그런데 나이트가 c7로 뛰면 체크라서 상대는 킹부터 움직여야 해요. 그때 나이트가 또 무엇을 노리고 있나요?'))),
-        p('이 장면은 며칠 뒤 내 퍼즐로 다시 나와요. 자주 놓치는 전술과 지금 Elo를 합쳐 일곱 번의 연습도 짜 줘요.'), act('Chess.com, Lichess 대국으로 바로 분석하기', () => app.go('notes'), 'import')))),
-    el('section', {className: 'wide who-row'}, img('coach0', '빨간 목도리를 두른 나무 폰 한칸이'), el('div', {}, h(2, '코치 이름은 한칸이예요'), p('한 칸씩 걸어서 퀸이 된 폰이에요. 체스가 처음이라면 한칸이의 여정을 일곱 장으로 따라 걸으며 규칙을 배워요.'), act('한칸이와 걸어 보기', () => app.go('trip'), 'learn'), act('우리가 누구인지 보기', () => app.go('about'), 'user')))];
+  const way = (t, more, f) => el('li', {}, el('button', {type: 'button', onclick: f}, el('b', {textContent: t}), el('span', {textContent: more}), icon('next')));
+  box.append(h(1, '두는 이유까지 배우는 체스'), p('두면서 생각을 말하면 AI\u00a0코치가 듣고, 놓친 수를 다음 연습으로 만들어 줘요.'), h(2, '체스를 얼마나 둬 봤어요?'),
+    el('ul', {className: 'rows ways-in'},
+      way('처음이에요', '기물이 움직이는 법부터 배워요', () => { begin(450); app.go('trip'); }),
+      way('규칙은 알아요', '한 판 두면서 실력을 맞춰요', () => { S.setup = {...S.setup, elo: 600}; save(); app.go('play', 'now'); }),
+      way('자주 둬요', '내 Elo에 맞춰 바로 시작해요', () => { asking = true; app.render(); scrollTo(0, 0); })));
+  return [hero, el('section', {className: 'wide show'}, el('div', {className: 'show-row'}, mini(SHOW, ['b5c7'], ['b5']),
+    el('div', {}, h(2, '이렇게 배워요'), p('예시 대화예요.', 'small'),
+      el('div', {className: 'sample'}, el('div', {className: 'u-line'}, p('킹을 안전하게 하려고 캐슬링했어요.')), el('div', {className: 'c-line'}, p('킹을 먼저 챙긴 건 좋은 습관이에요. 그런데 나이트가 c7로 뛰면 체크예요. 그때 나이트가 또 무엇을 노리고 있나요?'))),
+      p('이 장면은 며칠 뒤 내 퍼즐로 다시 나와요.'))))];
+}
+
+/* 할 일 하나를 판과 한 문장으로 보여 준다 */
+const LOOK = {
+  puzzle: t => [THEMES[t.theme].ex, THEMES[t.theme].what],
+  mine: () => [dueNotes(5)[0]?.fen, '대국에서 놓친 장면이에요. 이번에는 더 좋은 수를 찾아봐요.'],
+  drill: t => [drill(t.id)?.fens[0], drill(t.id)?.what],
+  opera: () => [at(30).fen, '1858년 파리의 명경기를 따라 두며 계획을 읽어요.'],
+  trip: () => [TRIP[Math.min(S.chapter, TRIP.length - 1)].f, '폰 한칸이와 걸으며 규칙을 하나씩 배워요.'],
+  game: () => [null, '두면서 생각을 말해 보세요. 중요한 순간에는 코치가 물어봐요.'],
+};
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const whole = f => !f ? START : f.includes(' ') ? f : f + ' w - - 0 1';
+
+export default app => {
+  if (fresh()) return welcome(app);
+  const page = el('div', {className: 'wide today'}), text = el('div', {className: 'today-in'});
+  const show = fen => page.append(el('div', {className: 'today-board'}, mini(whole(fen))), text);
+  const playing = S.game && !S.game.closed && S.game.mv.length > 0, go = act('두던 판 이어서 두기', () => app.go('play'), 'play', 'quiet');
+  if (!S.plan && !S.me.known) { // 첫 대국을 두다 만 사람
+    show(null); text.append(h(1, '첫 대국을 두던 중이에요'), p('이 한 판이 끝나면 실력에 맞춰 연습을 짜 줄게요.'), main('이어서 두기', () => app.go('play'))); return [page];
+  }
+  if (!S.plan) {
+    // 계정에 이미 있는 플랜을 덮지 않게, 로그인 확인이 끝난 뒤에 짠다
+    if (app.known === 'wait') { page.append(text); text.append(h(1, '오늘의 연습'), p('기록을 확인하고 있어요.')); return [page]; }
+    makePlan();
+  }
+  const i = today(), t = nextTask();
+  if (!t) {
+    show(null); text.append(h(1, '일곱 번의 연습을 모두 마쳤어요'), p('그동안 쌓인 기록을 다시 읽고 다음 연습을 짜 줄게요.'), main('다음 연습 짜기', () => { makePlan(); app.render(); scrollTo(0, 0); }), playing && go); return [page];
+  }
+  const D = S.plan.days, [fen, what] = LOOK[t.k](t), rest = D[i].filter(x => x !== t && x.did < x.n), left = taskLeft(t);
+  show(fen);
+  text.append(el('p', {className: 'step'}, el('span', {textContent: `${NTH[i]} 번째 연습`}), el('span', {className: 'steps', aria: {role: 'img', label: `일곱 번 중 ${i + 1}번째`}}, D.map((d, j) => el('i', {className: doneDay(d) ? 'did' : j === i ? 'now' : ''})))),
+    h(1, taskText(t)), p(what), main(t.did ? '이어서 하기' : '시작하기', () => start(app, t)));
+  const after = [left, rest.length && `이어서 ${rest.map(taskText).join(', ')}`].filter(Boolean).join('. '); if (after) text.append(p(after, 'small'));
+  if (playing && t.k !== 'game') text.append(go);
+  text.append(act('일곱 번의 연습 모두 보기', () => app.go('plan'), 'plan', 'quiet'));
+  return [page];
 };
