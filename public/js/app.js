@@ -23,7 +23,7 @@ const MENU = [['home', '내 체스', 'notes'], ['play', '대국', 'play'], ['lea
 const BACK = {...PARENT, play: 'home', account: 'home', about: 'account'}; // 왼쪽 위 화살표가 가는 곳
 const TITLE = {home: 'EasyMate | 두는 이유까지 배우는 AI 체스 코치', play: '대국', puzzle: '퍼즐', learn: '연습', trip: '한칸이와 규칙 배우기', opera: '오페라 게임', plan: '일곱 번의 연습', notes: '모든 기록', moment: '다시 보기', review: '대국 되짚기', basics: '기초 마무리', bring: '내 대국 가져오기', about: '팀과 활동', account: '내 계정'};
 const main = document.querySelector('#main'), top = document.querySelector('#top'), foot = document.querySelector('#foot');
-const MARK = '<svg viewBox="0 0 40 44" aria-hidden="true"><circle cx="20" cy="11" r="9.5" fill="currentColor"/><path d="M12 25h16q1 9 8 13v5H4v-5q7-4 8-13z" fill="currentColor"/><path d="M9 20.5h22v6H9zM23 25h7v11h-7z" fill="var(--mark,var(--key))"/></svg>';
+const MARK = '<svg viewBox="0 0 40 44" aria-hidden="true"><circle cx="20" cy="11" r="9.5" fill="currentColor"/><path d="M12 25h16q1 9 8 13v5H4v-5q7-4 8-13z" fill="currentColor"/><path d="M9 20.5h22v6H9zM23 25h7v11h-7z" fill="var(--mark)"/></svg>';
 
 /* 뒤로 가기나 새로고침 뒤에도 같은 노트, 같은 대국을 열 수 있게 주소 기록에 열쇠만 남긴다 */
 const KEPT = ['moment', 'review', 'basics', 'puzzle', 'learn'];
