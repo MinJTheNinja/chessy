@@ -6,6 +6,8 @@ import * as auth from './auth.js';
 import {coach} from './coach.js';
 import {allowed, speak, voiceReady} from './voice.js';
 import {buildCoach} from '../public/js/prompt.js';
+import {unpack} from '../public/js/share.js';
+import {card, SIZE} from './card.js';
 import {importGames} from './imports.js';
 import {esc, find, page, sendFile, text} from './files.js';
 import {actor, address, burst, coachCaps, place, spend, sweep} from './limits.js';
@@ -33,6 +35,17 @@ const CSP = ["default-src 'self'", "script-src 'self' 'wasm-unsafe-eval' https:/
 const SECURITY = {'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'content-security-policy': CSP, 'cross-origin-opener-policy': 'same-origin-allow-popups', 'permissions-policy': 'microphone=(self), camera=(), geolocation=()', ...(config.production ? {'strict-transport-security': 'max-age=31536000'} : {})};
 
 const sendPage = (req, res, route) => sendFile(req, res, page(route, ...PAGES[route], config.siteUrl + route));
+
+/* 친구에게 보낸 장면. /m/<장면>은 화면, /m/<장면>.png는 카카오톡 같은 곳에 뜨는 그림. 장면은 주소에 들어 있고 서버에는 남기지 않는다 */
+async function sendScene(req, res, code, png) {
+  const s = unpack(code), at = `${config.siteUrl}/m/${code}`;
+  if (png) {
+    if (!s) return res.writeHead(404).end(); if (!burst('card' + address(req), 60)) return res.writeHead(429).end();
+    const body = await card(s.fen); return res.writeHead(200, {'content-type': 'image/png', 'content-length': body.length, 'cache-control': 'public, max-age=604800'}).end(req.method === 'HEAD' ? undefined : body);
+  }
+  if (!s) return sendFile(req, res, page('/m', '너라면 뭐 둘래? | EasyMate', '친구가 보낸 체스 장면이에요.', at, {image: config.siteUrl + '/img/share.png', size: [1200, 630]}));
+  return sendFile(req, res, page('/m', '너라면 뭐 둘래?', `친구가 이 자리에서 아쉬운 수를 뒀어요. ${s.why ? `그때 생각은 “${s.why}” ` : ''}가입 없이 바로 한 수 둬 보세요.`, at, {image: at + '.png', size: SIZE}));
+}
 
 const json = (res, status, data, headers = {}) => res.writeHead(status, {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers}).end(JSON.stringify(data));
 // 반으로 잘린 이모지나 NUL 글자가 있으면 Postgres가 기록 전체를 거절한다
@@ -123,6 +136,7 @@ export const server = http.createServer(async (req, res) => {
     if (!['GET', 'HEAD'].includes(req.method)) return res.writeHead(405).end();
     const route = p.length > 1 ? p.replace(/\/$/, '') : p;
     if (PAGES[route]) return sendPage(req, res, route);
+    const scene = route.match(/^\/m\/([\w-]*)(\.png)?$/); if (scene) return await sendScene(req, res, scene[1], scene[2]);
     if (p === '/robots.txt') return sendFile(req, res, text(`User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${config.siteUrl}/sitemap.xml\n`, '.txt'));
     if (p === '/sitemap.xml') return sendFile(req, res, text(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${Object.keys(PAGES).filter(x => !['/moment', '/review', '/account'].includes(x)).map(x => `<url><loc>${esc(config.siteUrl + x)}</loc></url>`).join('')}</urlset>\n`, '.xml'));
     const f = find(p, url.searchParams); if (f) return sendFile(req, res, ...f);

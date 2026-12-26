@@ -62,7 +62,7 @@ const code = p => versions ? `/v/${versions.code}${p}` : p, image = p => version
 
 /* ---------- 첫 화면 HTML ---------- */
 // 그 화면에 필요한 모듈을 한 번에 받게 한다. import 문을 따라가며 찾으므로 목록을 손으로 고칠 일이 없다
-const VIEW = {'/': 'home', '/opera': 'archive', '/replay': 'archive', '/moment': 'notes'};
+const VIEW = {'/': 'home', '/opera': 'archive', '/replay': 'archive', '/moment': 'notes', '/m': 'dare'};
 function modules(route) {
   const seen = new Set(), walk = f => {
     if (seen.has(f)) return; const src = file(f)?.body.toString(); if (src === undefined) return; seen.add(f);
@@ -71,8 +71,15 @@ function modules(route) {
   walk('js/app.js'); walk(`js/views/${VIEW[route] || route.slice(1)}.js`); seen.delete('js/app.js'); return [...seen];
 }
 const esc = s => s.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
-export function page(route, title, desc, url) {
-  const key = 'page:' + route; if (config.production && cache.has(key)) return cache.get(key);
+// more: 친구가 보낸 장면처럼 주소마다 글과 그림이 다른 화면. 하나씩 만들고 담아 두지 않는다
+export function page(route, title, desc, url, more) {
+  const key = 'page:' + route; if (config.production && !more && cache.has(key)) return cache.get(key);
+  let html = config.production && cache.get('shell:' + route); if (!html) { html = shell(route); if (config.production) cache.set('shell:' + route, html); }
+  if (more) html = html.replace(/<meta property="og:image.*\n/g, '').replace('<meta property="og:locale"', () => `<meta name="robots" content="noindex">\n<meta property="og:image" content="${esc(more.image)}">\n<meta property="og:image:width" content="${more.size[0]}">\n<meta property="og:image:height" content="${more.size[1]}">\n<meta property="og:locale"`);
+  html = html.replace(/\{\{(title|description|url|site)\}\}/g, (_, k) => esc({title, description: desc, url, site: config.siteUrl}[k]));
+  const f = text(html, '.html'); if (config.production && !more) cache.set(key, f); return f;
+}
+function shell(route) {
   const css = read('style.css').toString(), hero = route === '/' && css.match(/\.hero::after\{[^}]*url\((\/img\/[\w.-]+)\)/)?.[1];
   const fonts = [...read('vendor/fonts/fonts.css').toString().matchAll(/url\(((?:text|head)-site[\w.-]+)\)/g)].map(m => m[1]);
   const early = [
@@ -82,10 +89,8 @@ export function page(route, title, desc, url) {
   ].filter(Boolean);
   // 구글 검색 결과에 주소 대신 이름이 나오게 한다. 첫 화면에만 넣는다
   if (route === '/') early.push(`<script type="application/ld+json">${JSON.stringify({'@context': 'https://schema.org', '@type': 'WebSite', name: 'EasyMate', alternateName: ['이지메이트', 'easymate.online'], url: config.siteUrl + '/', inLanguage: 'ko'}).replace(/</g, '\\u003c')}</script>`);
-  const html = read('index.html').toString()
+  return read('index.html').toString()
     .replace('href="/style.css"', `href="${code('/style.css')}"`).replace('src="/js/app.js"', `src="${code('/js/app.js')}"`).replace('src="/js/boot.js"', `src="${code('/js/boot.js')}"`)
-    .replace('href="/vendor/fonts/fonts.css"', `href="/vendor/fonts/fonts.css${versions ? '?v=' + versions.fonts : ''}"`).replace('</head>', () => `${early.join('\n')}\n</head>`)
-    .replaceAll('{{title}}', () => esc(title)).replaceAll('{{description}}', () => esc(desc)).replaceAll('{{url}}', () => esc(url)).replaceAll('{{site}}', () => esc(config.siteUrl));
-  const f = text(html, '.html'); if (config.production) cache.set(key, f); return f;
+    .replace('href="/vendor/fonts/fonts.css"', `href="/vendor/fonts/fonts.css${versions ? '?v=' + versions.fonts : ''}"`).replace('</head>', () => `${early.join('\n')}\n</head>`);
 }
 export {esc};

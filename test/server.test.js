@@ -140,3 +140,13 @@ test('운영에서는 파일 주소에 버전이 붙고 오래 저장된다', ()
 test('읽을 수 없는 주소는 400', async () => {
   const net = await import('node:net'), first = await new Promise((ok, no) => { const s = net.connect(server.address().port, '127.0.0.1', () => s.write('GET // HTTP/1.1\r\nhost: x\r\nconnection: close\r\n\r\n')); s.once('data', d => { ok(String(d).split('\r\n')[0]); s.destroy(); }); s.on('error', no); }); assert.match(first, / 400 /);
 });
+
+test('친구에게 보낸 장면은 주소만으로 열리고, 카드에 이유와 그림이 나온다', async () => {
+  const {pack, unpack} = await import('../public/js/share.js'), fen = 'r1bqkbnr/pppp1ppp/8/4p3/2BnP3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1';
+  const code = pack({fen, u: 'f3e5', why: '공짜 <b>폰</b> https://x.example/a'}); assert.deepEqual(unpack(code), {fen, u: 'f3e5', why: '공짜 <b>폰</b>'});
+  for (const [f, u] of [['8/P6k/8/8/8/8/7K/8 w - - 0 1', 'a7a8n'], ['4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1', 'e5d6'], ['r3k2r/8/8/8/8/8/8/R3K2R b Kq - 0 1', 'e8c8']]) assert.deepEqual(unpack(pack({fen: f, u})), {fen: f, u, why: ''});
+  const t = await (await call('GET', '/m/' + code)).text(); assert.match(t, /“공짜 &lt;b&gt;폰&lt;\/b&gt;”/); assert.match(t, new RegExp(`og:image" content="https://preview.example/m/${code}.png"`)); assert.match(t, /noindex/); assert.doesNotMatch(t, /\{\{/);
+  const r = await call('GET', `/m/${code}.png`), b = Buffer.from(await r.arrayBuffer()); assert.equal(r.headers.get('content-type'), 'image/png'); assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [800, 420]);
+  for (const bad of ['', 'abc', code.slice(0, 30), 'A'.repeat(60)]) assert.equal(unpack(bad), null); assert.equal((await call('GET', '/m/abc.png')).status, 404); assert.equal((await call('GET', '/m/abc')).status, 200);
+  assert.doesNotMatch(await (await call('GET', '/')).text(), /noindex/);
+});

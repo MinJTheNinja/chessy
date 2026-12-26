@@ -10,6 +10,7 @@ import * as words from '../words.js';
 import {makePlan} from '../plan.js';
 import {slider} from '../ruler.js';
 import {upNext} from '../reward.js';
+import {send} from './dare.js';
 
 const {NAME, THEMES, say, josa} = words, RED = 'var(--bad)', GREEN = 'var(--good)';
 export const winning = cp => 100 / (1 + Math.exp(-0.00368 * cp)); // 센티폰을 이길 가능성으로
@@ -104,7 +105,8 @@ export function again(app, {fen, m, note, lead, gid, ply, src, next, more = []})
     else if (saved && key && key !== 'plan') said.push(`${notes.phrase(saved).replace(/\.$/, '')}.`);
     if (foe && (kind === 'allowed' || foe.captured || /[+#]/.test(foe.san))) said.push(`그때 둔 수 뒤에는 상대에게 ${josa(doing(foe), '이', '가')} 있었어요.`);
     if (saved && saved.u !== saved.best) { if (notes.reviewed) notes.reviewed(saved, tries === 0); else if (!tries) { saved.done = true; save(); } }
-    talk.coach(said.join(' ')); about(); talk.offer(next, ...more);
+    const why = note?.why || saved?.why, on = () => { about(); talk.offer(next, uci(best) !== uci(m) && ['친구에게 물어보기', () => send(app, {fen, u: uci(m), why}, on), 'send', 'quiet'], ...more); };
+    talk.coach(said.join(' ')); on();
   }
   wait.catch(() => {});
 }
@@ -160,7 +162,7 @@ export default function review(app, g, {ended, line, short} = {}) {
     // 이야기한 다음: 비슷한 자리가 있으면 직접 둬 보고, 없으면 자기 말로 정리해 본다
     const after = () => {
       if (!on()) return; const n = saved() || (mine && f?.d.theme && src && notes.note(fen, m, f, src, {gid: g.id, ply: i})), k = n && words.practice(themeOf(n)), same = f && uci(f.best) === uci(m);
-      talk.offer(k ? ['비슷한 자리에서 확인하기', () => app.go('puzzle', {like: n, back: ['이 대국으로 돌아가기', () => app.go('review', g), 'undo']}), 'puzzle'] : !same && !sum && (caps.coach || host.ask) ? ['내 말로 정리해 보기', recap, 'talk'] : null, pickAgain);
+      talk.offer(k ? ['비슷한 자리에서 확인하기', () => app.go('puzzle', {like: n, back: ['이 대국으로 돌아가기', () => app.go('review', g), 'undo']}), 'puzzle'] : !same && !sum && (caps.coach || host.ask) ? ['내 말로 정리해 보기', recap, 'talk'] : null, mine && f && !same && f.d.loss >= 40 && ['친구에게 물어보기', () => send(app, {fen, u: uci(m), why: n?.why}, () => { talk.ask('궁금한 점을 말해 보세요'); after(); }), 'send', 'quiet'], pickAgain);
     };
     const about = ask => { T = {fen, m, scene: 'review', src, gid: g.id, ply: i, ask, foe: !mine, ready: show, after}; talk.about(T); }; let T;
     const recap = () => { sum = true; talk.stop(); talk.offer(); talk.coach('추천 수가 왜 더 좋은지, 한 문장으로 말해 볼래요?'); T.check = true; T.ask = 'question'; T.got = ok => { T.check = false; const n = saved(); if (ok && n) { n.got = Date.now(); save(); } }; talk.ask('내 말로 편하게 말해 보세요'); };
