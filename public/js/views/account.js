@@ -1,4 +1,4 @@
-import {el, h, p, act} from '../ui.js';
+import {el, add, h, p, act} from '../ui.js';
 import {S, connect, flush, forget, wipe} from '../state.js';
 
 async function post(path, body = {}) {
@@ -8,7 +8,7 @@ async function post(path, body = {}) {
 /* 계정과 상관없이 이 화면에 두는 것 */
 function rest(app) {
   let sure = false; const del = act('학습 기록 모두 지우기', () => { if (sure) { wipe(); app.flash('기록을 모두 지웠어요.'); app.go('home'); } else { sure = true; del.lastChild.textContent = '한 번 더 누르면 지워지고 되돌릴 수 없어요'; } }, 'trash', 'quiet');
-  return el('div', {className: 'rest'}, act('EasyMate를 만드는 사람들', () => app.go('about'), 'user', 'quiet'), (S.notes.length || S.games.length || S.plan) && del);
+  return (S.notes.length > 0 || S.games.length > 0 || S.plan) && el('div', {className: 'rest'}, del);
 }
 const alertLine = () => p('', 'small error'), mailHint = 'Google로 로그인한 적이 있는 계정은 위의 Google 버튼으로 들어와 주세요.';
 
@@ -32,7 +32,7 @@ function mine(app, page, says) {
 let joining = false;
 export default app => {
   const page = el('div', {className: 'narrow'}), says = alertLine(); says.setAttribute('role', 'alert');
-  if (app.user) { mine(app, page, says); page.append(rest(app)); return [page]; }
+  if (app.user) { mine(app, page, says); add(page, rest(app)); return [page]; }
   if (app.known === 'wait') { page.append(h(1, '로그인'), p('로그인 상태를 확인하고 있어요.')); return [page]; }
   if (app.known === 'fail') { page.append(h(1, '로그인'), p('지금은 로그인을 확인하지 못했어요. 기록은 이 브라우저에 안전하게 남아 있어요.'), act('다시 확인하기', () => { app.known = 'wait'; app.render(); app.hello(); }, 'redo')); return [page]; }
   if (!app.server.accounts) { page.append(h(1, '로그인'), p('이 화면에서는 로그인을 쓸 수 없어요. 기록은 이 브라우저에 저장돼요.')); return [page]; }
@@ -51,7 +51,7 @@ export default app => {
   const g = el('div', {className: 'google'});
   page.append(h(1, joining ? '가입하기' : '로그인'), p(`기존 EasyMate 회원은 쓰던 계정 그대로 로그인하면 돼요.${canGoogle ? ' Google로 한 번 들어온 계정은 다음부터도 Google로 로그인해요.' : ''}`), g, form,
     act(joining ? '이미 계정이 있어요' : '처음이에요. 가입할게요', () => { joining = !joining; app.render(); }, 'user', 'quiet'));
-  page.append(rest(app)); if (canGoogle) googleButton(g, app.server.googleClientId, credential => enter('/api/auth/google', {credential})); return [page];
+  add(page, rest(app)); if (canGoogle) googleButton(g, app.server.googleClientId, credential => enter('/api/auth/google', {credential})); return [page];
 };
 let script;
 function googleButton(node, client_id, done) {

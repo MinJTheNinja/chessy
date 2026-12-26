@@ -17,6 +17,7 @@ import {gameList} from './notes.js';
 
 const NTH = ['첫', '두', '세', '네', '다섯', '여섯', '일곱'];
 const SHOW = 'r3kbnr/ppp2ppp/2n5/1N1q4/3P4/5N2/PPP2PPP/R1BQK2R w KQkq - 0 1'; // 나이트가 c7로 뛰면 킹과 룩을 함께 노린다
+const says = t => el('span', {className: 'name', textContent: t}), bubble = (name, text, by) => el('div', {className: 'bub ' + by}, says(name), p(text));
 const main = (t, f) => el('button', {type: 'button', className: 'main', textContent: t, onclick: f});
 
 /* 아직 아무것도 하지 않은 사람. 이때는 질문 하나만 보여 준다 */
@@ -34,15 +35,16 @@ function welcome(app) {
     return [hero];
   }
   const way = (t, more, f) => el('li', {}, el('button', {type: 'button', onclick: f}, el('b', {textContent: t}), el('span', {textContent: more}), icon('next')));
-  box.append(h(1, '두는 이유까지 배우는 체스'), p('엔진의 답이 이해되지 않을 때, 내 생각을 말하면 AI\u00a0코치가 어디서 갈라졌는지 같이 찾아 줘요.'), h(2, '체스를 얼마나 둬 봤어요?'),
+  // 첫 그림: 엔진이 고른 수(d8 룩, 체크메이트)를 사람이 묻고 한칸이가 풀어 준다. 그림 속 국면은 6k1/pb3ppp/8/r7/8/8/PP3PPP/3R2K1
+  hero.append(el('div', {className: 'hero-pic', aria: {role: 'group', label: '예시. 엔진이 고른 수를 한칸이에게 물어보는 모습'}}, bubble('나', '엔진은 왜 룩을 끝까지 보내래요?', 'by-me'), bubble('한칸이', '킹 앞을 자기 폰들이 막고 있죠? 끝줄에서 체크하면 킹이 나갈 칸이 없어요.', 'by-han')));
+  box.append(h(1, '두는 이유까지 배우는 체스'), p('AI\u00a0엔진이 고른 수가 왜 좋은지, 내가 둔 이유를 듣고 내 눈높이에 맞춰 설명해 줘요.'), h(2, '체스를 얼마나 둬 봤어요?'),
     el('ul', {className: 'rows ways-in'},
       way('처음이에요', '한칸이와 이야기하며 기물부터 배워요', () => { begin(450); app.go('trip'); }),
       way('규칙은 알아요', '한 판 두면서 실력을 맞춰요', () => { S.setup = {...S.setup, elo: 600}; save(); app.go('play', 'now'); }),
       way('자주 둬요', '내가 둔 대국을 가져와 이해 안 되는 수를 물어봐요', () => app.go('bring'))));
   return [hero, el('section', {className: 'wide show'}, el('div', {className: 'show-row'}, mini(SHOW, ['b5c7'], ['b5']),
-    el('div', {}, h(2, '이렇게 배워요'), p('예시 대화예요.', 'small'),
-      el('div', {className: 'sample'}, el('div', {className: 'u-line'}, p('킹을 안전하게 하려고 캐슬링했어요.')), el('div', {className: 'c-line'}, face('han'), p('킹을 먼저 챙긴 건 좋은 습관이에요. 그런데 나이트가 c7로 뛰면 체크예요. 그때 나이트가 또 무엇을 노리고 있나요?'))),
-      p('이 장면은 며칠 뒤 내 퍼즐로 다시 나와요.'))))];
+    el('div', {}, h(2, '이렇게 배워요'),
+      el('div', {className: 'sample'}, el('div', {className: 'c-line'}, face('han'), says('한칸이'), p('이 자리에서 캐슬링한 이유는 무엇인가요?')), el('div', {className: 'u-line'}, says('나'), p('킹을 안전하게 하려고 캐슬링했어요.')), el('div', {className: 'c-line'}, face('han'), says('한칸이'), p('킹을 먼저 챙긴 건 좋은 습관이에요. 그런데 나이트가 c7로 뛰면 체크예요. 그때 나이트가 또 무엇을 노리고 있나요?'))))))];
 }
 
 /* 할 일 하나를 판과 한 문장으로 보여 준다 */
