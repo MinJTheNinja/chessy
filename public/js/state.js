@@ -5,7 +5,7 @@ import {keepNotes, NOTES} from './keep.js';
 const KEY = 'easymate';
 const EMPTY = {
   v: 1, me: {elo: null, goal: null, minutes: 20, known: false, hist: []}, notes: [], stat: {}, drills: {}, puzzleElo: null, seen: [], chapter: 0,
-  plan: null, planNo: 0, planned: 0, setup: {elo: 800, me: 'w', ask: 'key'}, game: null, gameT: 0, games: [], sound: true, wiped: 0,
+  plan: null, planNo: 0, planned: 0, setup: {elo: 800, me: 'w', when: 'call'}, game: null, gameT: 0, games: [], sound: true, wiped: 0,
 };
 const fill = d => ({...structuredClone(EMPTY), ...d, me: {...structuredClone(EMPTY.me), ...d?.me}, setup: {...EMPTY.setup, ...d?.setup}});
 const parse = text => { try { const d = JSON.parse(text); return d && typeof d === 'object' ? d : null; } catch { return null; } };

@@ -29,25 +29,25 @@ export const newcomer = () => !S.rules && S.chapter < 7 && (S.chapter > 0 ? (S.m
 export function makePlan() {
   const {elo, goal, minutes} = S.me, {focus: [a, b, c], seen} = choose(), n = {10: 4, 20: 7, 30: 10}[minutes] || 7, half = Math.max(3, Math.round(n / 2)), few = S.notes.filter(x => x.theme).length < 5, two = minutes >= 20, long = minutes >= 30;
   const h = habit(), due = dueNotes(5).length, W = weak(), strategic = W.find(w => w.k === 'plan').w > 1, vague = strategic && W[0].k === 'plan';
-  const P = (theme, k = n) => ({k: 'puzzle', theme, n: k, did: 0}), G = (d, ask = 'key') => ({k: 'game', elo: opponent(elo, d), ask, n: 1, did: 0}), M = k => ({k: 'mine', n: k, did: 0}), D = id => ({k: 'drill', id, n: 1, did: 0}), O = {k: 'opera', n: 1, did: 0};
+  const P = (theme, k = n) => ({k: 'puzzle', theme, n: k, did: 0}), G = d => ({k: 'game', elo: opponent(elo, d), n: 1, did: 0}), M = k => ({k: 'mine', n: k, did: 0}), D = id => ({k: 'drill', id, n: 1, did: 0}), O = {k: 'opera', n: 1, did: 0};
   const T = k => ({k: 'trip', n: k, did: S.chapter}), left = newcomer() ? 7 - S.chapter : 0;
   const drills = DRILL_ORDER(elo).sort((x, y) => (S.drills?.[x]?.ok || 0) - (S.drills?.[y]?.ok || 0)), watched = S.drills?.opera?.ok > 0;
-  const ask = h ? 'all' : 'key', calm = (strategic || elo >= 1000) && !watched ? O : P(c);
+  const calm = (strategic || elo >= 1000) && !watched ? O : P(c);
   // 같은 전술은 한 주기에 세 번까지만 나온다
   const days = left ? [
     [T(S.chapter + Math.min(4, left))],
     [left > 4 ? T(7) : D(drills[0]), left <= 4 && two && P(a, half)],
-    [G(-50, ask), two && P(a, half)],
+    [G(-50), two && P(a, half)],
     [left > 4 ? D(drills[0]) : D(drills[1]), P(b, half)],
-    [P(a), two && G(0, ask)],
+    [P(a), two && G(0)],
     [left > 4 ? D(drills[1]) : P(c), two && P(c, half)],
     [G(50), long && P(b, half)],
   ] : [
     [due ? M(due) : P(a), due ? P(a, half) : two && P(b, half)],
-    [G(-50, ask), long && P(c, half)],
+    [G(-50), long && P(c, half)],
     [P(b), two && D(drills[0])],
     [M(3), two && P(c, half)], // 두 번째 연습의 대국에서 놓친 장면
-    [calm, two && G(0, ask)],
+    [calm, two && G(0)],
     [D(drills[1]), two && P(b, half)],
     [G(50), P(a, half)],
   ];
@@ -59,7 +59,7 @@ export function makePlan() {
   if (seen.length) why.push(`지난 기록에 ${josa(seen.map((k, i) => i < seen.length - 1 ? josa(themeName(k), '과', '와') : themeName(k)).join(' '), '이', '가')} ${seen.every(often) ? '자주 나와서' : '적혀 있어서'} ${vague ? '퍼즐은 그것부터' : '먼저'} 넣었어요.${few ? ' 아직 기록이 적으니 몇 판 더 두고 다시 짜면 나에게 더 맞아요.' : ''}`);
   else why.push(`${few ? '아직 기록이 적어서' : '기록에 눈에 띄게 되풀이된 전술이 없어서'} ${left ? '전술은 ' : ''}이 Elo에서 먼저 익히면 좋은 ${josa(themeName(a), '과', '와')} ${themeName(b)}부터 시작해요.`);
   why.push('앞선 판을 끝까지 이기도록 기초 마무리도 사이에 넣었어요.');
-  if (h) why.push(`말해 준 이유들을 보면 ${habitText(h)} 그래서 수마다 이유를 말하는 대국을 넣었어요.`);
+  if (h) why.push(`말해 준 이유들을 보면 ${habitText(h)} 대국할 때 그 점을 한 번씩 떠올려 보세요.`);
   S.plan = {t: Date.now(), elo, goal, minutes, focus: [a, b, c], why, days: days.map(d => d.filter(Boolean)), coach: ''}; S.planNo++; save(); return S.plan;
 }
 
@@ -70,7 +70,7 @@ const TEXT = {
   mine: () => '내가 놓친 장면 다시 풀기',
   opera: () => '오페라 게임에서 계획 읽기',
   trip: t => t.n >= 7 ? '규칙 배우기, 마지막 장까지' : `규칙 배우기, ${t.n}장까지`,
-  game: t => `Elo ${t.elo} 상대와 한 판${t.ask === 'all' ? ', 모든 수마다 이유 말하기' : ''}`,
+  game: t => `Elo ${t.elo} 상대와 한 판`,
   drill: t => `기초 마무리: ${drillName(t.id)}`,
 };
 export const taskText = t => TEXT[t.k]?.(t) || '연습';

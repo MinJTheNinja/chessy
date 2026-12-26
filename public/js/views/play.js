@@ -5,7 +5,7 @@ import {ruler} from '../ruler.js';
 import {facts, reply, analyse, look, ahead, warm, watchEngine} from '../engine.js';
 import * as tactics from '../tactics.js';
 import {note, rate, setElo} from '../notes.js';
-import {say, NAME, themeName, josa} from '../words.js';
+import {say, doing, NAME, themeName, josa} from '../words.js';
 import {track, opponent} from '../plan.js';
 import {MIN, MAX} from '../strength.js';
 import {spoken} from '../moves.js';
@@ -19,19 +19,19 @@ export default (app, arg) => {
   if (arg === 'now') { begin(); game(app); return app.board.focus(); }
   setup(app);
 };
-function begin() { const s = S.setup; S.game = {id: Date.now().toString(36), t: Date.now(), mv: [], ev: [], lo: [], stops: 0, elo: s.elo, me: s.me === 'r' ? (Math.random() < .5 ? 'w' : 'b') : s.me, ask: s.ask, helped: false}; save(); }
+function begin() { const s = S.setup; S.game = {id: Date.now().toString(36), t: Date.now(), mv: [], ev: [], lo: [], stops: 0, elo: s.elo, me: s.me === 'r' ? (Math.random() < .5 ? 'w' : 'b') : s.me, ask: s.when, flags: [], helped: false}; save(); }
 
 function setup(app) {
   const {board, talk} = app; app.node.classList.add('setting'); board.set(new Chess().fen()); if (!S.game && S.me.known && !S.games.length && S.setup.elo === 800) S.setup.elo = opponent(S.me.elo);
   talk.put(h(1, '어떤 상대와 둘까요?'), ruler({min: MIN, max: MAX, value: S.setup.elo, label: '상대 Elo', onchange: v => { S.setup.elo = v; save(); }}),
-    el('p', {className: 'sentence'}, choice('내 기물', [['w', '흰 기물'], ['b', '검은 기물'], ['r', '아무 기물']], S.setup.me, v => { S.setup.me = v; save(); }), '로 두고, 코치는 ', choice('코치가 이유를 묻는 때', [['key', '중요한 순간에만'], ['all', '모든 수마다'], ['no', '묻지 말고 끝난 뒤에']], S.setup.ask, v => { S.setup.ask = v; save(); }), ' 이유를 이야기해요.'),
+    el('p', {className: 'sentence'}, choice('내 기물', [['w', '흰 기물'], ['b', '검은 기물'], ['r', '아무 기물']], S.setup.me, v => { S.setup.me = v; save(); }), '로 두고, 코치는 ', choice('코치가 말하는 때', [['call', '내가 부를 때만'], ['key', '중요한 순간에 먼저'], ['all', '모든 수마다 먼저']], S.setup.when, v => { S.setup.when = v; save(); }), ' 이야기해요.'),
     el('button', {type: 'button', className: 'main', textContent: '대국 시작', onclick: () => { begin(); app.render(); board.focus(); }}),
     p('상대의 Elo는 추정값이라 Chess.com이나 Lichess 점수와 다를 수 있어요.', 'small tail'));
 }
 
 /* 코치의 한마디. 엔진 없이 지금 판만 보고 할 일을 하나 짚는다. 수를 알려 주지는 않는다 */
 function guide(c, me, ask) {
-  if (ask === 'no') return '편하게 두세요. 끝난 뒤에 같이 돌아볼게요.';
+  if (ask !== 'key' && ask !== 'all') return '저는 조용히 있을게요. 궁금하거나 생각을 나누고 싶을 때 불러 주세요.';
   const n = c.history().length, all = c.board().flat().filter(Boolean), big = all.filter(p => !'pk'.includes(p.type));
   if (n < 2) return `${me === 'w' ? '첫 수예요. 가운데를 차지하는 수부터 생각해 보세요. ' : ''}궁금한 게 생기면 언제든 말을 걸어 주세요.`;
   if (c.isCheck()) return '체크예요. 피하기, 막기, 잡기 가운데 무엇이 되는지 하나씩 세어 보세요.';
@@ -43,17 +43,17 @@ function guide(c, me, ask) {
 }
 
 function game(app) {
-  const {board, talk} = app, G = S.game, c = new Chess(), fens = [], alive = app.alive(); let last = null, busy = false, marks = new Set(), word = null, hints = {fen: '', n: 0};
+  const {board, talk} = app, G = S.game, c = new Chess(), fens = [], alive = app.alive(); let last = null, busy = false, marks = new Set(), word = null, hints = {fen: '', n: 0}, chat = null, heard = -1; // chat: 지금 이야기하고 있는 내 수, heard: 이미 이야기한 수
   for (const u of G.mv) { fens.push(c.fen()); last = c.move(mv(u)); }
-  board.flip = G.me === 'b'; board.me = G.me; board.set(c.fen(), last); G.ev ||= []; G.lo ||= []; G.stops ??= 0;
+  board.flip = G.me === 'b'; board.me = G.me; board.set(c.fen(), last); G.ev ||= []; G.lo ||= []; G.stops ??= 0; G.flags ||= [];
   const mine = () => c.turn() === G.me, over = () => c.isGameOver() || G.quit;
   if (over()) return finish(app, G, c, fens);
-  const moves = el('p', {className: 'moves'}), list = () => { moves.textContent = c.history().map((s, i) => (i % 2 ? '' : `${i / 2 + 1}. `) + s).join(' '); moves.scrollTop = 1e4; };
+  const moves = el('p', {className: 'moves'}), list = () => { moves.replaceChildren(...c.history().flatMap((s, i) => [i % 2 ? '' : `${i / 2 + 1}. `, G.flags.includes(i) ? el('b', {className: 'flagged', textContent: s}) : s, ' '])); moves.scrollTop = 1e4; };
   talk.head.append(h(1, `Elo ${G.elo} 상대와 한 판`), moves);
 
   const undo = tool('한 수 무르기', () => {
-    const n = mine() ? 2 : 1; if (busy || G.mv.length < n) return; talk.stop(); for (let i = 0; i < n; i++) { G.mv.pop(); fens.pop(); c.undo(); }
-    G.ev.length = Math.min(G.ev.length, count()); G.lo.length = Math.min(G.lo.length, count()); G.helped = true; save(); last = c.history({verbose: true}).at(-1) || null; board.set(c.fen(), last); next();
+    const n = mine() ? 2 : 1; if (busy || G.mv.length < n) return; talk.stop(); chat = null; for (let i = 0; i < n; i++) { G.mv.pop(); fens.pop(); c.undo(); }
+    G.ev.length = Math.min(G.ev.length, count()); G.lo.length = Math.min(G.lo.length, count()); G.flags = G.flags.filter(x => x < G.mv.length); G.helped = true; save(); last = c.history({verbose: true}).at(-1) || null; board.set(c.fen(), last); next();
   }, 'undo');
   const hint = tool('힌트', async () => {
     if (!mine() || busy) return; const fen = c.fen(); G.helped = true; save(); hints = hints.fen === fen ? {fen, n: hints.n + 1} : {fen, n: 0}; const {n} = hints;
@@ -73,8 +73,14 @@ function game(app) {
 
   const count = () => (G.me === 'w' ? G.mv.length + 1 : G.mv.length) >> 1; // 지금까지 내가 둔 수
   const topic = (i, m, ask) => ({fen: fens[i] ?? c.fen(), m, ply: i, gid: G.id, scene: 'game', src: SRC, ask});
+  // 방금 둔 내 수에서 형세가 크게 갈렸으면 작은 표시만 남긴다. 누르기 전에는 아무 말도 하지 않는다
+  const flag = () => { const ply = G.mv.length - (mine() ? 2 : 1); talk.offer(G.flags.includes(ply) && ply !== heard && ['방금 수 이야기하기', () => discuss(ply), 'dot', 'mark']); };
+  const discuss = ply => {
+    const m = new Chess(fens[ply]).move(mv(G.mv[ply])); chat = heard = ply; talk.stop(); talk.offer(); talk.coach(`${josa(doing(m), '은', '는')} 어떤 생각이었어요?`);
+    talk.about({...topic(ply, m, 'why'), after: () => talk.offer(['무르고 다시 둘게요', () => { chat = null; if (!mine()) return settle(); undo.click(); }, 'undo'], ['이어서 둘게요', () => { chat = null; settle(); }, 'next', 'quiet'])}); talk.ask('떠오른 그대로 말해 주세요');
+  };
   const settle = () => {
-    talk.offer(); const i = G.mv.length - (mine() ? 2 : 1), m = i >= 0 ? new Chess(fens[i]).move(mv(G.mv[i])) : null;
+    if (chat !== null) return; flag(); const i = G.mv.length - (mine() ? 2 : 1), m = i >= 0 ? new Chess(fens[i]).move(mv(G.mv[i])) : null;
     // 내 차례의 질문은 지금 판을 보고 답한다. 방금 둔 수는 이유를 말할 때만 쓴다
     talk.about(!m ? {fen: c.fen(), scene: 'game'} : mine() ? {fen: c.fen(), scene: 'game', src: SRC, gid: G.id, last: {fen: fens[i], m, ply: i}} : topic(i, m, 'why'));
     talk.ask(m ? '이유나 궁금한 점을 말해 보세요' : '궁금한 점을 말해 보세요');
@@ -88,7 +94,7 @@ function game(app) {
     };
     const t = setTimeout(() => { off = watchEngine(show); }, 600); return () => { clearTimeout(t); off?.(); };
   };
-  const commit = m => { busy = false; talk.deafen(); delete G.pending; board.trying = false; board.draw(); fens.push(c.fen()); last = c.move(uci(m)); G.mv.push(uci(m)); save(); next(); };
+  const commit = m => { busy = false; chat = null; talk.deafen(); delete G.pending; board.trying = false; board.draw(); fens.push(c.fen()); last = c.move(uci(m)); G.mv.push(uci(m)); save(); next(); };
   const back = () => { busy = false; delete G.pending; G.helped = true; save(); talk.stop(); board.set(c.fen(), last); next(); };
   const chosen = async m => {
     const fen = c.fen(), ply = G.mv.length, at = count(), who = S.me.elo || G.elo; board.onMove = null; busy = true; G.pending = uci(m); save(); board.play(fen, m); board.tell(`내 ${spoken(m)}`); talk.deafen();
@@ -96,17 +102,19 @@ function game(app) {
       talk.stop(); board.trying = true; board.draw(); app.status('아직 두기 전이에요. 이대로 둘까요?'); app.tools(flip); if (word?.parentNode === talk.log.lastChild) word.parentNode.remove(); const line = talk.coach(text).parentNode, tidy = () => { if (!line.nextSibling) line.remove(); }; // 답하지 않은 물음은 쌓아 두지 않는다
       const o = () => talk.offer(['이대로 둘게요', () => { tidy(); commit(m); }, 'check'], ['다른 수를 찾아볼게요', () => { tidy(); back(); }, 'undo']); talk.about({...topic(ply, m, 'why'), fen, after: o}); talk.ask('떠오른 그대로 말해 주세요'); o();
     };
+    const quiet = G.ask !== 'key' && G.ask !== 'all', limit = () => (who < 800 ? 24 : who < 1200 ? 18 : 13) + (quiet ? 0 : G.stops * 3);
     const mark = f => { const w = winning(f.top[0].cp) - winning(f.mine.cp); G.ev[at] = (G.me === 'w' ? 1 : -1) * Math.max(-1000, Math.min(1000, f.mine.cp)); G.lo[at] = Math.max(0, Math.round(w)); note(fen, m, f, SRC, {gid: G.id, ply}); return w; };
     const job = facts(fen, m); job.catch(() => {});
     // 판정을 기다리지 않고 둔 수도 나중에 적어 둔다. 그새 물렀으면 버린다
-    const later = () => { const t = job.then(f => { if (S.game === G && (G.mv[ply] ? G.mv[ply] === uci(m) && fens[ply] === fen : G.pending === uci(m))) { mark(f); save(); } }).catch(() => {}).then(() => marks.delete(t)); marks.add(t); };
+    const later = () => { const t = job.then(f => { if (S.game === G && (G.mv[ply] ? G.mv[ply] === uci(m) && fens[ply] === fen : G.pending === uci(m))) { const w = mark(f); if (quiet && w >= limit() && !G.flags.includes(ply)) { G.flags.push(ply); if (alive() && G.mv[ply] && !over()) { list(); if (chat === null) flag(); } } save(); } }).catch(() => {}).then(() => marks.delete(t)); marks.add(t); };
     const asked = G.stopped === ply, gap = ply - (G.stopped ?? -9), may = G.ask === 'key' && !board.game.isGameOver() && (asked || (gap >= 8 && G.stops < MOST));
+    if (quiet) { later(); commit(m); return; }
     if (G.ask === 'all') { stop(`${say(m)}. 어떤 생각으로 골랐어요?`); later(); return; }
     app.status('수를 살펴보고 있어요.'); const slow = waiting(); let f; try { f = may ? await Promise.race([job, wait(asked ? 6000 : 1500)]) : null; } catch { if (alive()) commit(m); return; } finally { slow(); } if (!alive()) return; if (!f) { later(); return commit(m); }
     // 이길 가능성이 크게 바뀐 수에서만 멈춘다. 실력이 낮을수록, 이미 여러 번 멈췄을수록 더 큰 순간만 고른다
-    const w = mark(f), limit = (who < 800 ? 24 : who < 1200 ? 18 : 13) + G.stops * 3;
+    const w = mark(f);
     // 코치가 물어보던 중에 새로고침했다면 멋대로 두지 않고 다시 묻는다
-    if (asked || w >= limit) {
+    if (asked || w >= limit()) {
       const Q = f.d.kind === 'allowed' ? ['잠깐만요. 이 수를 두면 상대는 어떻게 나올까요?', '여기서 한 번만 멈춰 볼게요. 상대의 다음 수까지 봤나요?'] : ['잠깐, 여기는 중요한 순간이에요. 왜 이 수를 골랐어요?', '두기 전에 하나만 물어볼게요. 이 수로 무엇을 하고 싶었어요?', '이번 수는 천천히 봐요. 어떤 생각으로 골랐어요?'];
       const text = Q[(asked ? G.stops - 1 : G.stops) % Q.length]; if (!asked) G.stops++; G.stopped = ply; save(); stop(text);
     } else commit(m);

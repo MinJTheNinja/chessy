@@ -6,7 +6,9 @@ import {TRIP, LAST, whole as board} from './course.js';
 import {NAME, COL, THEMES, say, scoreText} from './words.js';
 
 export const HABITS = ['상대 응수', '잡을 기물', '킹 안전', '전개', '계산', '좋은 생각'];
-export const stripHabit = t => t.replace(/\n?\s*유형\s*:?.*$/s, '').replace(/[*#]/g, '').trim();
+export const stripHabit = t => t.replace(/\n\s*이해\s*:.*$/s, '').replace(/\n?\s*유형\s*:?.*$/s, '').replace(/[*#]/g, '').trim();
+// 자기 말로 정리한 것이 맞았는지
+export const readGot = t => /\n\s*이해\s*:\s*예/.test(t);
 export const readHabit = t => HABITS.find(h => t.match(/유형\s*:\s*(.+)/)?.[1].includes(h)) || '';
 
 // 이모지 가운데가 잘려도 깨진 글자가 남지 않게 한다
@@ -22,7 +24,8 @@ const VOICE = `당신은 '한칸이'입니다. 폰으로 시작해 퀸이 된 �
 const TALK = `${VOICE}
 - 수만 채점하지 말고 학생의 생각이 어디까지 맞고 어디서 어긋났는지 짚어 주세요. 수가 좋으면 억지로 흠잡지 말고, 이유만 다르면 그 차이를 말하세요.
 - 전술 이름이 나오면 이 국면의 어느 기물 이야기인지 함께 말하세요. 학생의 Elo에 맞춰 낱말과 깊이를 고르세요.
-- 첫 답은 스스로 생각해 볼 질문 하나로 끝내고, 학생이 이어서 물으면 바로 답하세요.
+- 학생이 이유를 말하면 맞은 점 하나와 놓친 점 하나만 짚고, 스스로 확인해 볼 질문 하나로 끝내세요. 학생이 물으면 되묻지 말고 물은 것부터 바로 답하세요.
+- 묻지 않은 것까지 설명하지 마세요. 더 들을지는 학생이 정합니다.
 - 맨 마지막 줄에만 "유형: "을 쓰고 ${HABITS.join(', ')} 중 학생의 생각에 가장 가까운 하나를 고르세요.`;
 
 const SCENE = {
@@ -48,10 +51,12 @@ function talk(b) {
   const facts = [`국면(FEN): ${fen}`, `기물 배치: ${c.board().flat().filter(Boolean).map(p => `${COL[p.color]} ${NAME[p.type]} ${p.square}`).join(', ')}`, `둘 차례: ${COL[c.turn()]} 기물`];
   if (b.u) {
     const m = c.move({from: b.u.slice(0, 2), to: b.u.slice(2, 4), promotion: b.u[4]}), mine = clean(fen, b.mine);
-    facts.push(`학생의 수: ${m.san} (${say(m)}), 판정: ${text(b.grade, 12)}, 평가 ${scoreText(mine)}`, `학생의 수 다음 예상 진행: ${mine.moves.join(' ')}`);
+    const who = b.foe ? '상대' : '학생'; facts.push(`${who}의 수: ${m.san} (${say(m)}), 판정: ${text(b.grade, 12)}, 평가 ${scoreText(mine)}`, `${who}의 수 다음 예상 진행: ${mine.moves.join(' ')}`);
   } else facts.push('학생은 아직 수를 정하지 않았습니다. 정답 수를 바로 말하지 말고, 무엇을 살펴보면 좋을지 짚어 주세요. 학생이 정답을 분명히 달라고 하면 말해도 됩니다.');
   facts.push('엔진 추천:', ...top.map((l, i) => `${i + 1}. ${l.moves.join(' ')} (${scoreText(l)})`));
-  if (theme(b.theme) && b.theme !== 'plan') facts.push(`자동 분류(틀릴 수 있음): ${b.theme_kind === "allowed" ? '학생의 수가 상대에게 허용한 전술' : '학생이 놓친 전술'}은 ${THEMES[b.theme].name}`);
+  if (b.foe) facts.push('학생은 이 수를 둔 상대가 무엇을 노렸는지, 왜 좋거나 나쁜지 궁금해합니다.');
+  if (b.check) facts.push('학생이 추천 수가 더 좋은 까닭을 자기 말로 정리했습니다. 위 사실에 비추어 맞으면 맞다고 짧게 말하고 질문 없이 끝내세요. 빠졌으면 빠진 것 하나만 알려 주세요. 맨 끝에 새 줄로 "이해: 예" 또는 "이해: 아직"을 쓰세요.');
+  if (!b.foe && theme(b.theme) && b.theme !== 'plan') facts.push(`자동 분류(틀릴 수 있음): ${b.theme_kind === "allowed" ? '학생의 수가 상대에게 허용한 전술' : '학생이 놓친 전술'}은 ${THEMES[b.theme].name}`);
   const elo = num(b.elo, 100, 3200); if (elo) facts.push(`학생의 Elo: 약 ${elo}`);
   facts.push((SCENE[b.scene] || SCENE.game)(top[0].moves[0], b.shown));
   const ago = !b.u && b.last ? before(b.last, fen) : ''; if (ago) facts.push(ago);

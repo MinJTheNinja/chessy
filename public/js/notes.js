@@ -13,7 +13,7 @@ export function note(fen, m, f, src, extra = {}) {
   const old = S.notes.find(n => n.fen === fen && n.u === u);
   if (old) {
     // 다른 판에서 같은 실수를 또 했다면 처음부터 다시 연습한다
-    if (more.gid && more.gid !== old.gid) Object.assign(old, {t: Date.now(), step: 0, due: Date.now(), seenT: 0, done: false});
+    if (more.gid && more.gid !== old.gid) Object.assign(old, {t: Date.now(), step: 0, due: Date.now(), seenT: 0, done: false, got: 0});
     Object.assign(old, more); S.notes.sort((a, b) => (b.t || 0) - (a.t || 0)); save(); return old;
   }
   if (!f.d.theme && !more.why) return null;

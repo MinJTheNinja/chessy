@@ -7,7 +7,7 @@ import {josa} from '../words.js';
 import {caps, host} from '../voice.js';
 
 export function start(app, t) {
-  if (t.k === 'game') { S.setup = {...S.setup, elo: t.elo, ask: t.ask}; save(); app.go('play', S.game ? null : 'now'); }
+  if (t.k === 'game') { S.setup = {...S.setup, elo: t.elo}; save(); app.go('play', S.game ? null : 'now'); }
   else if (t.k === 'puzzle') app.go('puzzle', t.theme); else if (t.k === 'mine') app.go('puzzle', 'mine'); else if (t.k === 'drill') app.go('basics', t.id); else app.go(t.k);
 }
 const NTH = ['첫', '두', '세', '네', '다섯', '여섯', '일곱'];

@@ -22,8 +22,15 @@ function own(n) {
   // 가져온 대국은 언제 둔 판인지 모른다
   return {own: n, theme, fen: n.fen, why: `${n.src === '가져온 대국' ? '가져온 대국에서' : `${when(n.t)} ${src}`} ${n.kind === 'allowed' ? '상대에게 기회를 준 장면이에요. 그 기회를 주지 않는 수를 찾아보세요.' : '놓친 장면이에요. 이번에는 무엇이 보이나요?'}`};
 }
+/* 방금 이야기한 장면과 비슷한 자리. 같은 전술 가운데 되도록 같은 기물이 움직이고 난이도가 맞는 것 */
+function alike(n) {
+  const k = practice(themeOf(n)), best = new Chess(n.fen).get(n.best.slice(0, 2))?.type, seen = new Set(S.seen), first = z => { const c = new Chess(z[1]); c.move(mv(z[2].split(' ')[0])); return c.get(z[2].split(' ')[1].slice(0, 2))?.type; };
+  const L = BANK[k].filter(z => !seen.has(z[0])).sort((a, b) => Math.abs(a[3] - level()) - Math.abs(b[3] - level())).slice(0, 12), z = (n.kind !== 'allowed' && L.find(z => first(z) === best)) || L[0] || any(BANK[k]);
+  return {like: n, theme: k, fen: z[1], sol: z[2].split(' '), id: z[0], r: z[3], why: n.kind === 'allowed' ? '조금 전 장면과 같은 전술이에요. 이번에는 내가 쓰는 쪽이에요.' : '조금 전 장면과 같은 전술이에요. 자리만 달라요.'};
+}
 /* want: 유형, 'mine'(오늘 다시 볼 장면), 노트 하나, 또는 없음. 다시 볼 장면이 없으면 null */
 function choose(want) {
+  if (want?.like) return alike(want.like);
   if (want?.fen) return own(want);
   const mine = want && want !== 'mine' ? [] : dueNotes(5);
   if (want === 'mine') return mine[0] ? own(mine[0]) : null;
@@ -81,7 +88,7 @@ export default (app, want) => {
     return `그때 둔 수 뒤에는 상대에게 ${foe ? josa(foe, '이', '가') : '좋은 수가'} 있었어요.${isTactic(z.theme) ? ` ${josa(themeName(z.theme), '이에요', '예요')}.` : ''} 두기 전에 상대의 다음 수를 한 번 떠올려 보면 막을 수 있어요.`;
   };
   board.flip = me === 'b'; board.me = me; board.set(fen); app.status(z.own ? '' : `상대가 둔 다음에 ${COL[me]} 기물로 이어 두세요.`);
-  talk.head.append(h(1, z.own ? '그때 그 장면, 다시 한번' : `${themeName(z.theme)} 연습`), p([z.why, z.r && `난이도 ${z.r}`].filter(Boolean).join(' '), 'small'));
+  talk.head.append(h(1, z.like ? '비슷한 자리에서 확인하기' : z.own ? '그때 그 장면, 다시 한번' : `${themeName(z.theme)} 연습`), p([z.why, z.r && `난이도 ${z.r}`].filter(Boolean).join(' '), 'small'));
 
   const count = ok => { // 처음 한 번만 센다. 힌트나 답을 본 것은 맞힌 것으로 치지 않는다
     if (done) return; done = true; const s = S.stat[z.theme] ??= {ok: 0, no: 0}; s[ok ? 'ok' : 'no']++; streak = ok ? streak + 1 : 0;
@@ -101,17 +108,24 @@ export default (app, want) => {
       if (z.own.why) talk.coach(`그때는 ‘${z.own.why}’라고 했어요. 이번에는 무엇을 먼저 봤어요?`, {speak: false});
       talk.about({fen: z.own.fen, scene: 'review', ask: 'question'}); talk.ask('이번에 먼저 본 것은요?');
     }
+    if (z.like) return checked(clean);
     if (more() || !clean || z.own) return;
     // 한 번에 맞히면 잠시 뒤 저절로 다음 문제로 넘어간다. 말을 걸거나 화면을 누르면 멈춘다
     app.status('풀었어요. 곧 다음 문제로 넘어가요.'); auto = setTimeout(() => { if (alive()) next(); }, 2200 + talk.log.lastElementChild.textContent.length * 40);
     const stay = () => { if (auto) { hold(); app.status('풀었어요.'); } };
     app.node.addEventListener('pointerdown', stay, {once: true}); app.node.addEventListener('keydown', stay, {once: true}); talk.input.addEventListener('focus', stay, {once: true});
   };
+  // 이야기한 것을 정말 이해했는지. 도움 없이 풀었을 때만 이해한 장면으로 적는다
+  const checked = ok => {
+    track('puzzle', t => t.theme === z.theme); if (ok) { z.like.got = Date.now(); save(); talk.coach('도움 없이 찾았네요. 아까 그 장면은 이해한 것으로 적어 둘게요.', {speak: false}); }
+    else talk.coach('아직 조금 헷갈리는 것 같아요. 비슷한 자리를 하나 더 볼까요?', {speak: false});
+    const again = ['비슷한 자리 하나 더', () => app.go('puzzle', want), 'puzzle', ok ? 'quiet' : '']; talk.offer(...(ok ? [want.back, again] : [again, want.back && [...want.back.slice(0, 3), 'quiet']]));
+  };
   const reveal = () => {
     hold(); talk.stop(); tries++; count(false); board.onMove = null; app.tools(); app.status('정답이에요.');
     const m = new Chess(fen).move(mv(answer())); board.play(fen, m); board.arrows = [[uci(m), '#1c7a4a']]; board.draw();
     talk.coach(`${josa(doing(m), '이에요', '예요')}. ${lesson('shown')}`, {speak: false});
-    if (z.own) more(); else talk.offer(['다음 퍼즐', next, 'next']);
+    if (z.like) checked(false); else if (z.own) more(); else talk.offer(['다음 퍼즐', next, 'next']);
   };
   // 풀이의 첫 수가 아직 그 전술이 아니면, 눈앞에 없는 것을 있다고 하지 않는다
   const clue = () => {
@@ -127,7 +141,7 @@ export default (app, want) => {
   /* 처음 한 번, 답을 알려 주지 않는 말로 시작한다. 유형 설명은 그 유형을 이어서 풀 때 첫 문제에서만 한다 */
   const greet = () => {
     let t = guard ? '두고 싶은 수가 떠오르면, 상대가 바로 다음에 무엇을 할지 한 번 그려 보고 두세요.' : '그때와 다른 수를 찾는 문제예요. 체크와 잡기를 먼저 살펴보고, 없으면 할 일이 적은 기물을 보세요.';
-    if (!z.own) { taught = told !== z.theme; told = z.theme; t = taught ? about(z.theme) : '상대가 방금 둔 수로 무엇이 달라졌는지부터 보세요.'; }
+    if (!z.own) { taught = told !== z.theme; told = z.theme; t = z.like ? '아까 이야기한 것을 떠올리면서, 먼저 어디를 볼지 정해 보세요.' : taught ? about(z.theme) : '상대가 방금 둔 수로 무엇이 달라졌는지부터 보세요.'; }
     talk.coach(t, {speak: false});
   };
   const ready = () => {

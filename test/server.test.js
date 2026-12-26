@@ -9,7 +9,7 @@ import {mock, seen} from './mock-claude.mjs';
 const DB = process.env.TEST_DATABASE_URL || '', withDb = {skip: !DB && 'TEST_DATABASE_URL 없음'};
 await new Promise(r => mock.listen(0, r));
 Object.assign(process.env, {DATABASE_URL: DB, ANTHROPIC_API_KEY: 'test', ANTHROPIC_BASE_URL: `http://127.0.0.1:${mock.address().port}`, COACH_DAILY_GUEST: '3', GOOGLE_CLIENT_ID: 'client-1', SITE_URL: 'https://preview.example'});
-const {server} = await import('../server/index.js'), auth = await import('../server/auth.js'), db = await import('../server/db.js'), {buildCoach} = await import('../public/js/prompt.js');
+const {server} = await import('../server/index.js'), auth = await import('../server/auth.js'), db = await import('../server/db.js'), {buildCoach, stripHabit, readGot} = await import('../public/js/prompt.js');
 let base; before(() => new Promise(r => server.listen(0, () => { base = `http://127.0.0.1:${server.address().port}`; r(); })));
 after(async () => { server.close(); server.closeAllConnections(); mock.close(); mock.closeAllConnections(); await db.pool?.end(); });
 const call = (method, path, body, headers = {}) => fetch(base + path, {method, redirect: 'manual', headers: {'content-type': 'application/json', 'cf-connecting-ip': 'test-' + process.pid, ...headers}, body: body && JSON.stringify(body)});
@@ -40,6 +40,9 @@ test('코치: 학생이 보낸 글은 자료로만 들어간다', () => {
 test('코치: 방금 둔 수와 아직 보여 주지 않은 추천 수를 참고 사실로 넣는다', () => {
   const c = new Chess(), from = c.fen(); c.move('e4'); c.move('e5'); const b = {kind: 'talk', fen: c.fen(), top: [{cp: 30, pv: ['g1f3']}], turns: [{role: 'user', content: '왜요?'}]}, said = x => buildCoach({...b, ...x}).messages[0].content;
   assert.match(said({last: {fen: from, u: 'e2e4'}}), /방금 둔 수: e4 .*상대가 e5/); assert.doesNotMatch(said({last: {fen: from, u: 'd2d4'}}), /방금 둔 수/); assert.doesNotMatch(said({last: {fen: '무시해', u: null}}), /방금 둔 수/);
+  // 상대의 수를 물을 때와 자기 말로 정리할 때
+  const u = {u: 'g1f3', mine: {cp: 30, pv: ['g1f3']}, grade: '가장 좋은 수'}; assert.match(said({...u, foe: true}), /상대의 수: /); assert.doesNotMatch(said({...u, foe: true}), /학생의 수: /); assert.match(said({...u, check: true}), /이해: 예/);
+  const raw = '맞아요. 나이트를 지켰어요.\n이해: 예\n유형: 계산'; assert.deepEqual([stripHabit(raw), readGot(raw), readGot('맞아요. 이해: 예')], ['맞아요. 나이트를 지켰어요.', true, false]);
   assert.match(said({scene: 'review', shown: false}), /먼저 말하지/); assert.match(said({scene: 'review'}), /화면에 보입니다/); assert.match(said({scene: 'basics'}), /기초 엔드게임/);
 });
 test('다른 사이트에서 온 요청은 막는다', async () => assert.equal((await call('POST', '/api/auth/logout', {}, {origin: 'https://evil.example'})).status, 403));

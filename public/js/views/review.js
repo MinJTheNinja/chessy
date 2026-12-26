@@ -5,6 +5,7 @@ import {S, save} from '../state.js';
 import {facts, analyse, warm} from '../engine.js';
 import {uci, mv} from '../tactics.js';
 import * as notes from '../notes.js';
+import {caps, host} from '../voice.js';
 import * as words from '../words.js';
 import {makePlan} from '../plan.js';
 import {slider} from '../ruler.js';
@@ -40,7 +41,7 @@ async function scan(g, R, alive, seen) {
   const cp = [], cap = x => Math.max(-1000, Math.min(1000, x));
   for (const fen of R.fens) { const c = new Chess(fen); cp.push(c.isCheckmate() ? -10000 : c.isGameOver() ? 0 : (await analyse(fen, {depth: 9}))[0].cp); if (!alive()) return; seen(cp.length / R.fens.length); }
   const ev = [], lo = []; for (let i = FIRST(g.me); i < R.ms.length; i += 2) { ev.push((g.me === 'w' ? 1 : -1) * cap(-cp[i + 1])); lo.push(Math.max(0, Math.round(winning(cp[i]) - winning(-cp[i + 1])))); }
-  g.ev = ev; g.keys = pick({...g, lo}, R.fens); if (S.games.includes(g)) save();
+  g.ev = ev; g.keys = g.sample ? [] : pick({...g, lo}, R.fens); if (S.games.includes(g)) save();
 }
 
 /* 형세 그림. 그대로 손잡이가 된다: 끌거나 방향키로 한 수씩 */
@@ -115,12 +116,11 @@ function step(app) {
 }
 /* 볼 것이 없을 때 그 자리에서 다른 화면으로. render 안에서 바로 옮기면 제목이 어긋난다 */
 export const instead = (app, v) => queueMicrotask(() => { history.replaceState(null, '', app.path(v)); app.view = v; app.arg = null; app.render(); });
-const COUNT = ['', '하나', '둘', '셋'];
 
 export default function review(app, g, {ended, line, short} = {}) {
   g ||= S.games[0]; if (!g?.mv?.length) { if (ended) return blank(app, line); return instead(app, 'notes'); }
   warm(); const {board, talk} = app, R = replay(g), N = R.ms.length, alive = app.alive(), [title, because] = outcome(g, R.c), day = new Date(g.t).toLocaleDateString('ko-KR', {month: 'long', day: 'numeric'}); let cur = -1, main = [], told = null;
-  const head = h(1, title); head.tabIndex = -1; const F = flow(g, R, browse), sub = line ? p(line, 'small') : p(`${day}, Elo ${g.elo} 상대와 ${g.me === 'w' ? '흰' : '검은'} 기물로 둔 판이에요.`, 'small');
+  const head = h(1, title); head.tabIndex = -1; const F = flow(g, R, browse), sub = line ? p(line, 'small') : p(g.sample ? '예시 대국이에요. 1858년 파리의 오페라 게임이에요.' : `${day}, ${g.elo ? `Elo ${g.elo} ` : ''}상대와 ${g.me === 'w' ? '흰' : '검은'} 기물로 둔 판이에요.`, 'small');
   talk.head.append(head, sub, F.node);
   if (ended && (document.activeElement === document.body || board.node.contains(document.activeElement))) head.focus({preventScroll: true});
   F.node.hidden = Boolean(short); board.flip = g.me === 'b'; board.me = g.me;
@@ -128,19 +128,47 @@ export default function review(app, g, {ended, line, short} = {}) {
   const key = e => { if (e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey || !['ArrowLeft', 'ArrowRight'].includes(e.key) || e.target.closest?.('textarea,input,select,.board,.flow')) return; e.preventDefault(); F.go(now + (e.key === 'ArrowRight' ? 1 : -1)); };
   document.addEventListener('keydown', key); app.leave(() => { turn++; document.removeEventListener('keydown', key); });
 
-  let now = N;
+  let now = N, asking = false; // asking: 고른 수를 이야기하는 중
   const put = k => { now = k; F.show(k); };
   const where = k => k ? `${k + 1 >> 1}수째, ${R.ms[k - 1].color === g.me ? '내' : '상대'} ${say(R.ms[k - 1])}`.replace(/(으로|로)(?=,|$)/, '') : '첫 자리예요.';
+  // "12수째"처럼 말하면 그때 내가 둔 수를 연다
+  const count = t => {
+    const k = t.match(/(\d{1,3})\s*(번째|수|턴)/), i = k ? (k[1] - 1) * 2 + FIRST(g.me) : -1; talk.guide = null;
+    if (R.ms[i]) { talk.you(t); ponder(i); } else { talk.heard(t); talk.guide = count; }
+  };
   function browse(k) {
+    talk.guide = cur < 0 ? count : null;
+    if (cur < 0 && asking) { asking = false; talk.log.replaceChildren(); told = talk.coach('', {speak: false, quiet: true}); }
     turn++; now = k; board.onMove = null; board.arrows = []; board.set(R.fens[k], R.ms[k - 1] || null); app.status(where(k)); talk.stop();
-    const j = (g.keys || []).indexOf(k); talk.offer(...(j >= 0 ? [['이 순간 다시 둬 보기', () => scene(j)]] : cur >= 0 ? [['보던 장면으로', () => scene(cur), 'undo']] : main));
-    if (told && told.parentNode === talk.log.lastChild) told.textContent = j >= 0 ? '여기에서 형세가 크게 갈렸어요. 다시 둬 볼까요?' : g.keys?.length ? `다시 볼 순간은 빨간 점 ${josa(COUNT[g.keys.length], '이에요', '예요')}.` : '한 수씩 보다가 궁금한 자리에서 물어보세요.';
+    const j = (g.keys || []).indexOf(k); talk.offer(...(cur >= 0 ? [j >= 0 ? ['이 순간 다시 둬 보기', () => scene(j)] : ['보던 장면으로', () => scene(cur), 'undo']] : j >= 0 ? [['여기서 내가 둔 수 이야기하기', () => ponder(k), 'talk'], ['다시 둬 보기', () => scene(j), 'redo', 'quiet']] : k ? [['이 수 이야기하기', () => ponder(k - 1), 'talk'], k === N && main[0]] : main));
+    if (told && told.parentNode === talk.log.lastChild) told.textContent = j >= 0 ? '다음에 둔 내 수에서 형세가 크게 갈렸어요.' : '궁금한 수가 나오면 멈추고 말을 걸어 주세요.';
     const i = Math.min(k, N) - 1, over = new Chess(R.fens[k]).isGameOver();
     talk.about(over ? {fen: R.fens[i], m: R.ms[i], scene: 'review', shown: false} : {fen: R.fens[k], scene: 'review', shown: false}); talk.ask('이 자리에서 궁금한 점을 물어보세요');
   }
   function scene(j) {
-    cur = j; head.classList.add('past'); const i = g.keys[j], fen = R.fens[i], m = R.ms[i], last = j === g.keys.length - 1; put(i); talk.log.replaceChildren();
-    again(app, {fen, m, gid: g.id, ply: i, src: '컴퓨터 대국', note: noteAt(fen, uci(m)), lead: `${(i >> 1) + 1}수째에는 ${josa(doing(m), '을', '를')} 골랐어요.`, next: last ? ['되짚기 마치기', close, 'check'] : ['다음 순간 보기', () => scene(j + 1), 'next']});
+    cur = j; talk.guide = null; head.classList.add('past'); const i = g.keys[j], fen = R.fens[i], m = R.ms[i], last = j === g.keys.length - 1; put(i); talk.log.replaceChildren();
+    again(app, {fen, m, gid: g.id, ply: i, src: g.from ? '가져온 대국' : '컴퓨터 대국', note: noteAt(fen, uci(m)), lead: `${(i >> 1) + 1}수째에는 ${josa(doing(m), '을', '를')} 골랐어요.`, next: last ? ['되짚기 마치기', close, 'check'] : ['다음 순간 보기', () => scene(j + 1), 'next']});
+  }
+  /* 내가 고른 수 하나를 이야기한다. 내 수면 그때의 생각부터 묻고, 답한 뒤에 추천 수를 보여 준다 */
+  function ponder(i) {
+    const me = ++turn, on = () => alive() && me === turn, fen = R.fens[i], m = R.ms[i], mine = m.color === g.me, src = g.sample ? '' : g.from ? '가져온 대국' : '컴퓨터 대국', old = mine && noteAt(fen, uci(m)), nth = `${(i >> 1) + 1}수째`; let f, sum = false;
+    cur = -1; asking = true; head.classList.add('past'); if (ended && S.game?.closed) { S.game = null; save(); }
+    now = i + 1; F.show(i + 1); talk.stop(); talk.guide = null; talk.log.replaceChildren(); board.onMove = null; board.arrows = [[uci(m), RED]]; board.set(fen); app.status(`빨간 화살표가 ${mine ? '내가' : '상대가'} 둔 수예요.`);
+    const pickAgain = ['다른 수 고르기', () => { browse(now); board.focus(); }, 'prev', 'quiet'];
+    const show = r => { if (!on() || f) return; f = r; talk.offer(); const same = uci(f.best) === uci(m); board.arrows = same ? [[uci(m), GREEN]] : [[uci(m), RED], [uci(f.best), GREEN]]; board.draw(); app.status(same ? '추천 수와 같은 수예요.' : '빨간 화살표가 둔 수, 초록 화살표가 추천 수예요.'); };
+    const saved = () => mine && src ? noteAt(fen, uci(m)) : null;
+    // 이야기한 다음: 비슷한 자리가 있으면 직접 둬 보고, 없으면 자기 말로 정리해 본다
+    const after = () => {
+      if (!on()) return; const n = saved() || (mine && f?.d.theme && src && notes.note(fen, m, f, src, {gid: g.id, ply: i})), k = n && words.practice(themeOf(n)), same = f && uci(f.best) === uci(m);
+      talk.offer(k ? ['비슷한 자리에서 확인하기', () => app.go('puzzle', {like: n, back: ['이 대국으로 돌아가기', () => app.go('review', g), 'undo']}), 'puzzle'] : !same && !sum && (caps.coach || host.ask) ? ['내 말로 정리해 보기', recap, 'talk'] : null, pickAgain);
+    };
+    const about = ask => { T = {fen, m, scene: 'review', src, gid: g.id, ply: i, ask, foe: !mine, ready: show, after}; talk.about(T); }; let T;
+    const recap = () => { sum = true; talk.stop(); talk.offer(); talk.coach('추천 수가 왜 더 좋은지, 한 문장으로 말해 볼래요?'); T.check = true; T.ask = 'question'; T.got = ok => { T.check = false; const n = saved(); if (ok && n) { n.got = Date.now(); save(); } }; talk.ask('내 말로 편하게 말해 보세요'); };
+    const straight = async () => { talk.stop(); talk.offer(); let r; try { r = await facts(fen, m); } catch { if (on()) { app.status('체스 엔진을 불러오지 못했어요.'); talk.offer(pickAgain); } return; } if (!on()) return; show(r); about('question'); talk.coach(`${talk.plain(T, r)} ${uci(r.best) === uci(m) ? '궁금한 점이 있으면 물어보세요.' : '어느 부분이 이해가 안 돼요?'}`); talk.ask('궁금한 점을 말해 보세요'); after(); };
+    if (old?.why) { talk.coach(`${nth}, ${josa(doing(m), '이에요', '예요')}.`); talk.put(el('div', {className: 'then'}, el('span', {textContent: '그때 이렇게 말했어요'}), el('q', {textContent: old.why}))); talk.coach('지금 다시 보니 어때요?', {more: true}); about('question'); }
+    else if (mine) { talk.coach(`${nth}, ${josa(doing(m), '이에요', '예요')}. 그때 어떤 생각이었어요?`); about('why'); }
+    else { talk.coach(`${nth}, 상대가 ${doing(m)}를 골랐어요. 무엇이 궁금해요?`.replace('캐슬링를', '캐슬링을')); about('question'); }
+    talk.ask(mine && !old?.why ? '떠오른 그대로 말해 주세요' : '궁금한 점을 말해 보세요'); talk.offer([mine ? '기억이 안 나요. 추천 수부터 볼래요' : '추천 수와 견줘 보기', straight, 'next'], pickAgain);
   }
   function close() {
     turn++; talk.stop(); cur = -1; talk.log.replaceChildren(); board.onMove = null; board.arrows = []; board.set(R.fens[N], R.ms[N - 1]); put(N); app.status('');
@@ -152,14 +180,18 @@ export default function review(app, g, {ended, line, short} = {}) {
   function intro() {
     const n = g.keys?.length || 0, fresh = ended && ['새로 한 판', () => { S.game = null; save(); app.go('play', 'new'); }, 'play', 'quiet'];
     if (short) { talk.coach('짧은 판이라 되짚을 장면이 없어요. 다음 판은 조금 더 길게 둬 봐요.', {speak: false}); main = [['새로 한 판', () => { S.game = null; save(); app.go('play', 'new'); }, 'play']]; }
-    else if (n) { told = talk.coach(`${because ? because + ' ' : ''}이 판에서 다시 볼 순간은 ${josa(COUNT[n], '이에요', '예요')}. 그때 둔 수를 보고, 더 좋은 수를 찾아봐요.`); main = [[n > 1 ? '첫 순간부터 보기' : '그 순간 보기', () => scene(0), 'next'], fresh]; }
-    else { told = talk.coach(`${because ? because + ' ' : ''}크게 놓친 순간은 없었어요. 위 그림을 끌면 한 수씩 다시 볼 수 있어요.`); main = [step(app), fresh]; }
+    else {
+      told = talk.coach(`${because ? because + ' ' : ''}이해가 안 되는 수가 있었어요? 위 그림을 끌어서 찾거나, 몇 번째 수인지 말해 주세요.`);
+      main = [n ? ['코치가 고른 순간 보기', () => scene(0), 'next', 'quiet'] : step(app), fresh];
+      talk.guide = count;
+      talk.about({fen: R.fens[N - 1], m: R.ms[N - 1], scene: 'review', shown: false, foe: R.ms[N - 1].color !== g.me}); talk.ask('예: 12수째가 이해가 안 돼요');
+    }
     talk.offer(...main);
   }
   board.set(R.fens[N], R.ms[N - 1]); put(N);
   if (short || (g.ev && g.keys)) return intro();
   app.status('형세를 다시 읽고 있어요.'); const part = el('span', {aria: {hidden: 'true'}}); app.says.append(part);
-  scan(g, R, alive, x => { part.textContent = ` ${Math.round(x * 100)}%`; }).catch(() => {}).then(() => { if (!alive()) return; app.status(''); F.draw(); if (cur < 0 && now === N) intro(); else main = [['첫 순간부터 보기', () => scene(0), 'next']]; });
+  scan(g, R, alive, x => { part.textContent = ` ${Math.round(x * 100)}%`; }).catch(() => {}).then(() => { if (!alive()) return; app.status(''); F.draw(); if (cur < 0 && now === N) intro(); else if (g.keys.length) main = [['코치가 고른 순간 보기', () => scene(0), 'next', 'quiet']]; });
 }
 /* 한 수도 두지 않고 끝낸 판 */
 function blank(app) { app.board.set(new Chess().fen()); app.talk.head.append(h(1, '아직 둔 수가 없어요')); app.talk.offer(['새로 한 판', () => { S.game = null; save(); app.go('play', 'new'); }, 'play']); }

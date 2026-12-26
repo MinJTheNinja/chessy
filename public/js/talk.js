@@ -4,9 +4,9 @@ import {el, icon, act, img, p as para} from './ui.js';
 import {S} from './state.js';
 import {facts, look} from './engine.js';
 import {note, phrase} from './notes.js';
-import {uci} from './tactics.js';
+import {uci, mv} from './tactics.js';
 import {doing, josa} from './words.js';
-import {stripHabit, readHabit} from './prompt.js';
+import {stripHabit, readHabit, readGot} from './prompt.js';
 import {voice, hush, listen, canListen, askCoach, caps, host} from './voice.js';
 import {board} from './board.js';
 import {readMove, narrow, readBoard} from './moves.js';
@@ -93,7 +93,7 @@ export class Talk {
     this.you(text, Boolean(r.move)); if (r.move) { board.done(r.move); return true; }
     if (r.many) this.many = r.many; this.coach(r.ask || r.no); return true;
   }
-  /* topic: {fen, m(없으면 아직 고르기 전), ask: 'why'|'question', last: {fen, m}(방금 둔 수), scene, src, gid, ply, after()} */
+  /* topic: {fen, m(없으면 아직 고르기 전), ask: 'why'|'question', last: {fen, m}(방금 둔 수), scene, src, gid, ply, foe(상대의 수), check(자기 말로 정리하는 중), ready(f)(답하기 직전), got(맞게 정리했는지), after()} */
   about(topic) { this.topic = topic; this.turns = []; }
   async heard(text) {
     if (this.guide) return this.guide(text); // 규칙을 배우는 동안에는 그 화면이 직접 알아듣는다
@@ -107,10 +107,10 @@ export class Talk {
     const keep = more => f && note(T.fen, T.m, f, T.src, {why: cut(text, 300), ...(T.gid ? {gid: T.gid, ply: T.ply} : {}), ...more});
     try { if (T.m) { f = await facts(T.fen, T.m); top = f.top; if (why) keep(); } else top = await look(T.fen); }
     catch { line.classList.remove('thinking'); s.textContent = '체스 엔진을 불러오지 못해서 지금은 판을 볼 수 없어요. 잠시 뒤 다시 말해 주세요.'; this.tell(s.textContent); return; }
-    if (id !== this.id) return; turns.push({role: 'user', content: cut(text, 700)});
-    const body = {kind: 'talk', fen: T.fen, scene: T.scene, elo: S.me.elo, top, turns, ...(T.shown === false ? {shown: false} : {}), ...(T.last && !T.m ? {last: {fen: T.last.fen, u: uci(T.last.m)}} : {}), ...(f ? {u: uci(T.m), mine: f.mine, grade: f.grade, theme: f.d.theme, theme_kind: f.d.kind} : {})};
+    if (id !== this.id) return; if (f) T.ready?.(f); turns.push({role: 'user', content: cut(text, 700)});
+    const body = {kind: 'talk', fen: T.fen, scene: T.scene, elo: S.me.elo, top, turns, ...(T.shown === false ? {shown: false} : {}), ...(T.foe ? {foe: true} : {}), ...(T.check ? {check: true} : {}), ...(T.last && !T.m ? {last: {fen: T.last.fen, u: uci(T.last.m)}} : {}), ...(f ? {u: uci(T.m), mine: f.mine, grade: f.grade, theme: f.d.theme, theme_kind: f.d.kind} : {})};
     const said = await this.stream(s, body, id); if (id !== this.id) return;
-    if (said.ok) { if (why) keep({type: readHabit(said.raw)}); turns.push({role: 'assistant', content: said.text}); this.tell(said.text); }
+    if (said.ok) { if (why) keep({type: readHabit(said.raw)}); turns.push({role: 'assistant', content: said.text}); this.tell(said.text); if (T.check) T.got?.(readGot(said.raw)); }
     else {
       turns.pop(); const own = this.plain(T, f);
       if (said.part) s.textContent = `${said.part}\n여기서 연결이 끊겼어요. 다시 물어봐 주세요.`; else { s.textContent = [said.why || '지금은 코치와 이야기할 수 없어요.', own].filter(Boolean).join(' '); if (own) voice(own); }
@@ -121,7 +121,9 @@ export class Talk {
   /* AI 없이 엔진 결과만으로 하는 말 */
   plain(T, f) {
     if (!f || T.shown === false) return ''; const best = doing(f.best), same = uci(f.best) === uci(T.m), theme = f.d.theme && f.d.theme !== 'plan';
-    return `이 수는 ${f.grade}예요.${same ? '' : ` 엔진은 ${josa(best, '을', '를')} 더 좋게 봐요.`}${theme && !same ? ` ${phrase({theme: f.d.theme, kind: f.d.kind, ans: []})}.` : ''}`;
+    const mine = !T.foe && theme && !same; let next = '';
+    if (!same && f.mine.pv[1]) { const c = new Chess(T.fen); c.move(uci(T.m)); const r = c.move(mv(f.mine.pv[1])); if (r.captured || /[+#]/.test(r.san)) next = ` 이 수 뒤에는 ${T.foe ? '나에게' : '상대에게'} ${josa(doing(r), '이', '가')} 있어요.`; }
+    return `이 수는 ${f.grade}예요.${same ? ' 엔진이 추천하는 수와 같아요.' : ` 엔진은 ${josa(best, '을', '를')} 더 좋게 봐요.`}${mine ? ` ${phrase({theme: f.d.theme, kind: f.d.kind, ans: []})}.` : ''}${next}`;
   }
   /* 답을 받는 대로 보여 주고 문장마다 소리 내어 읽는다 */
   async stream(p, body, id = ++this.id) {

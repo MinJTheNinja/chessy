@@ -156,9 +156,9 @@ export function trip(app, arg) {
   const jump = ch => { spot = {ch, b: 0}; if (ch === LAST) return end(); walk(ch); };
   const end = async () => {
     spot = {ch: LAST, b: 0}; scene = {s: []}; head(LAST, 1); board.n = 8; if (!board.crown) board.set('3Q2k1/5ppp/8/8/8/8/5PPK/r7 b - - 0 1'); board.hero = 'd8'; board.crown = true; board.draw(); app.status('검은 킹은 갈 곳이 없어요. 체크메이트!'); track('trip', () => true, LAST);
-    await tell([['bk', '졌어요. 좋은 대국이었어요.'], ['han', '제가 퀸이 됐어요! 여기까지 함께 걸어 줘서 고마워요.'], ['han', '이제 규칙은 다 알아요. 이제부터는 제가 코치로 옆에 있을게요. 첫 대국을 해 볼까요?']]); if (!alive()) return;
+    await tell([['bk', '졌어요. 좋은 대국이었어요.'], ['han', '제가 퀸이 됐어요! 여기까지 함께 걸어 줘서 고마워요.'], ['han', '이제 규칙은 다 알아요. 이제부터는 제가 코치로 옆에 있을게요.'], ['han', '첫 대국을 둬 볼까요? 저는 조용히 있을게요. 끝나면 궁금한 수를 하나만 골라서 물어봐 주세요.']]); if (!alive()) return;
     const next = upNext(app), first = !S.games.length;
-    choose([next && !first ? [next[0], next[1]] : [first ? '첫 대국을 둘래요' : '한 판 둘래요', () => { if (first) S.setup.elo = 450; app.go('play', S.game ? null : 'new'); }], [`${josa(EXTRA[0].h, '과', '와')} 비기는 규칙도 볼래요`, () => jump(LAST + 1)], ['처음부터 다시 걸을래요', () => jump(0)]]);
+    choose([next && !first ? [next[0], next[1]] : [first ? '첫 대국을 둘래요' : '한 판 둘래요', () => { if (first) S.setup = {...S.setup, elo: 450}; save(); app.go('play', S.game ? null : first ? 'now' : 'new'); }], [`${josa(EXTRA[0].h, '과', '와')} 비기는 규칙도 볼래요`, () => jump(LAST + 1)], ['처음부터 다시 걸을래요', () => jump(0)]]);
   };
   const extraDone = ch => {
     const i = ch - LAST - 1, next = EXTRA[i + 1]; mark(EXTRA[i].id);

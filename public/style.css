@@ -175,3 +175,6 @@ body:has(.stage:not(.setting)){height:100vh;height:var(--vh,100dvh);min-height:0
 @media(min-width:600px) and (max-width:900px) and (min-height:900px){[data-view=trip] .stage:not(.setting){--b:min(46vh,560px)}[data-view=trip] .stage:not(.setting) .under,[data-view=trip] .stage:not(.setting) .talk{width:min(100%,640px)}}
 @media(max-width:340px){.reply{padding:8px 10px;font-size:15px;letter-spacing:-.03em}}
 @media(max-width:900px) and (max-height:600px) and (orientation:portrait){[data-view=trip] .stage:not(.setting){--b:180px}[data-view=trip] .under{min-height:30px}}
+/* 부르면 답하는 코치: 형세가 갈린 수에 남기는 작은 점 */
+.act.mark .icon svg{fill:currentColor}.moves .flagged{color:var(--red);font-weight:700}
+.reel .got{color:light-dark(#1c7a4a,#6cc79a);font-weight:700}
