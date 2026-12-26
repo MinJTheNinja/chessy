@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 import {config} from './config.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../public');
-export const TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml', '.LICENSE': 'text/plain; charset=utf-8'};
+export const TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml', '.LICENSE': 'text/plain; charset=utf-8'};
 const hash = b => crypto.createHash('sha1').update(b).digest('base64url').slice(0, 16);
 const FOREVER = {'cache-control': 'public, max-age=31536000, immutable'}, WEEK = {'cache-control': 'public, max-age=604800'};
 
@@ -79,10 +79,12 @@ export function page(route, title, desc, url) {
     hero && `<link rel="preload" as="image" href="${image(hero)}" fetchpriority="high">`,
     ...fonts.map(f => `<link rel="preload" as="font" type="font/woff2" href="/vendor/fonts/${f}" crossorigin>`),
     ...modules(route).map(f => `<link rel="modulepreload" href="${code('/' + f)}">`),
-  ].filter(Boolean).join('\n');
+  ].filter(Boolean);
+  // 구글 검색 결과에 주소 대신 이름이 나오게 한다. 첫 화면에만 넣는다
+  if (route === '/') early.push(`<script type="application/ld+json">${JSON.stringify({'@context': 'https://schema.org', '@type': 'WebSite', name: 'EasyMate', alternateName: ['이지메이트', 'easymate.online'], url: config.siteUrl + '/', inLanguage: 'ko'}).replace(/</g, '\\u003c')}</script>`);
   const html = read('index.html').toString()
     .replace('href="/style.css"', `href="${code('/style.css')}"`).replace('src="/js/app.js"', `src="${code('/js/app.js')}"`).replace('src="/js/boot.js"', `src="${code('/js/boot.js')}"`)
-    .replace('href="/vendor/fonts/fonts.css"', `href="/vendor/fonts/fonts.css${versions ? '?v=' + versions.fonts : ''}"`).replace('</head>', () => `${early}\n</head>`)
+    .replace('href="/vendor/fonts/fonts.css"', `href="/vendor/fonts/fonts.css${versions ? '?v=' + versions.fonts : ''}"`).replace('</head>', () => `${early.join('\n')}\n</head>`)
     .replaceAll('{{title}}', () => esc(title)).replaceAll('{{description}}', () => esc(desc)).replaceAll('{{url}}', () => esc(url)).replaceAll('{{site}}', () => esc(config.siteUrl));
   const f = text(html, '.html'); if (config.production) cache.set(key, f); return f;
 }

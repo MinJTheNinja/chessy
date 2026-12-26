@@ -12,10 +12,10 @@ import {actor, address, burst, coachCaps, place, spend, sweep} from './limits.js
 
 /* 화면 주소와 검색 결과에 보일 글 */
 const PAGES = {
-  '/': ['EasyMate | 두는 이유까지 배우는 AI 체스 코치', '체스를 처음 배우는 사람부터 다음 수가 막막한 사람까지. 내 Elo에 맞는 상대와 두고, 수를 둔 이유를 말하면 AI 코치가 부족한 곳을 찾아 학습 플랜을 만들어 줘요. 이지메이트.'],
+  '/': ['EasyMate(이지메이트) | 두는 이유까지 배우는 체스', '엔진은 답을 알려 주지만 이유는 빼놓아요. 이지메이트에서는 수를 둔 이유를 말하면 맞은 점과 놓친 점을 함께 짚어 줘요. 처음 배우는 규칙부터 내 Elo에 맞춘 대국과 퍼즐까지, 무료로 시작해요.'],
   '/play': ['Elo를 정해 컴퓨터와 체스 두기 | EasyMate', '상대의 Elo를 직접 정하고, 두는 이유를 말하면서 배우는 체스 대국.'],
   '/puzzle': ['내 약점에 맞춘 체스 퍼즐 | EasyMate', '포크, 핀, 스큐어, 메이트. 내 대국에서 자주 놓친 전술부터 풀어요.'],
-  '/learn': ['체스 전술과 규칙 연습 | EasyMate', '한칸이와 함께 폰이 퀸이 될 때까지 일곱 장으로 배우는 체스 규칙.'],
+  '/learn': ['체스 전술과 규칙 연습 | EasyMate', '규칙, 전술, 마무리까지 지금 필요한 것부터 골라 연습해요.'],
   '/trip': ['한칸이와 배우는 체스 규칙 | EasyMate', '기물의 움직임부터 체크메이트까지 이야기로 배워요.'],
   '/opera': ['오페라 게임, 1858년 파리 | EasyMate', '폴 모피의 명경기를 직접 두어 보며 배워요.'],
   '/archive': ['체스 명경기 자료실 | EasyMate', '1834년부터 2016년까지의 체스 명경기를 결정적인 순간마다 직접 두어 보며 배워요.'],
@@ -26,7 +26,7 @@ const PAGES = {
   '/review': ['대국 되짚기 | EasyMate', '둔 대국을 한 수씩 다시 보며 중요한 순간을 다시 풀어요.'],
   '/basics': ['체스 기초 마무리 연습 | EasyMate', '룩 둘, 퀸, 룩 하나, 폰으로 이기는 법을 컴퓨터와 끝까지 두며 익혀요.'],
   '/bring': ['내 대국 가져오기 | EasyMate', 'Chess.com이나 Lichess에서 둔 대국을 가져와, 이해되지 않는 수를 코치와 이야기해요.'],
-  '/about': ['팀과 활동 소개 | EasyMate', 'EasyMate를 만드는 고등학생 팀과 처인성문화제, 포은문화제 활동.'],
+  '/about': ['팀과 활동 소개 | EasyMate', 'EasyMate를 만드는 고등학생 팀과 지금까지 해 온 활동을 소개해요.'],
   '/account': ['내 계정 | EasyMate', '로그인하면 기록과 연습을 다른 기기에서도 이어 할 수 있어요.'],
 };
 const CSP = ["default-src 'self'", "script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client", "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style", "font-src 'self'", "img-src 'self' data: https://*.googleusercontent.com", `connect-src 'self' https://accounts.google.com/gsi/ ${config.posthogHost}`, "frame-src https://accounts.google.com/gsi/", "media-src 'self' blob:", "worker-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"].join('; ');

@@ -1,7 +1,7 @@
 {
   "name": "EasyMate",
   "short_name": "EasyMate",
-  "description": "두는 이유까지 배우는 AI 체스 코치",
+  "description": "두는 이유까지 배우는 체스",
   "lang": "ko",
   "id": "/",
   "start_url": "/",
