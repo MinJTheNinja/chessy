@@ -39,7 +39,7 @@ export default app => {
     if (busy) return; busy = true; let n = 0; const L = list.slice(0, 5);
     try { for (const [i, g] of L.entries()) { const c = new Chess(); n += await study(g.mv.slice(0, 120).map(u => c.move({from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4]})), g.me, alive, x => { says.textContent = `${L.length}판 중 ${i + 1}번째 대국을 읽고 있어요. ${Math.round(x * 100)}%`; }, g.id); if (!alive()) return; } }
     catch { if (alive()) says.textContent = '체스 엔진을 불러오지 못했어요. 새로고침해 주세요.'; busy = false; return; }
-    if (!S.me.known) setElo(L[0].my || 1000); app.go('notes'); app.flash(n ? `놓친 장면 ${n}개를 기록에 적었어요.` : '크게 놓친 수를 찾지 못했어요.');
+    if (!S.me.known) setElo(L[0].my || 1000); app.go('home'); app.flash(n ? `놓친 장면 ${n}개를 기록에 적었어요.` : '크게 놓친 수를 찾지 못했어요.');
   };
   const show = () => {
     if (!list.length) return shelf.replaceChildren(); const won = {1: '이김', 0: '짐'};

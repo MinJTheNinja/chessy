@@ -11,11 +11,11 @@ export function arrow(u, color = '#c3301a', flip) {
   const f = s => { const x = s.charCodeAt(0) - 96.5, y = 8.5 - s[1]; return flip ? [8 - x, 8 - y] : [x, y]; }, [a, b] = f(u.slice(0, 2)), [x, y] = f(u.slice(2, 4)), d = Math.hypot(x - a, y - b), ux = (x - a) / d, uy = (y - b) / d, ex = x - ux * .42, ey = y - uy * .42;
   return `<g fill="${color}" stroke="${color}" opacity=".88"><path d="M${a} ${b}L${ex} ${ey}" stroke-width=".13" stroke-linecap="round"/><path stroke="none" d="M${x - ux * .1} ${y - uy * .1}L${ex - uy * .2} ${ey + ux * .2}L${ex + uy * .2} ${ey - ux * .2}z"/></g>`;
 }
-export function mini(fen, arrows = [], hot = []) {
-  const d = el('div', {className: 'mini'}), pos = s => [(s.charCodeAt(0) - 97) * 12.5, (8 - s[1]) * 12.5];
+export function mini(fen, arrows = [], hot = [], flip = false) {
+  const d = el('div', {className: 'mini'}), pos = s => { const x = s.charCodeAt(0) - 97, y = 8 - s[1]; return (flip ? [7 - x, 7 - y] : [x, y]).map(v => v * 12.5); };
   for (const q of hot) { const [x, y] = pos(q); d.append(el('i', {style: `left:${x}%;top:${y}%`})); }
   for (const p of new Chess(fen).board().flat()) if (p) { const [x, y] = pos(p.square), i = img(p.color + p.type); i.loading = 'lazy'; i.style.cssText = `left:${x + 1.25}%;top:${y - 2.2}%`; d.append(i); }
-  d.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 8 8" aria-hidden="true">${arrows.map(u => arrow(u)).join('')}</svg>`); return d;
+  d.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 8 8" aria-hidden="true">${arrows.map(u => arrow(u, undefined, flip)).join('')}</svg>`); return d;
 }
 
 export let board = null; // 화면에 하나뿐인 큰 판. 대화 입력이 글로 수를 둘 때 쓴다

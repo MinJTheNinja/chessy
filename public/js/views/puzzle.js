@@ -6,17 +6,13 @@ import {uci, mv, line, nudge, motif, spoils} from '../tactics.js';
 import {weak, dueNotes, reviewed, themeOf} from '../notes.js';
 import {THEMES, COL, NAME, doing, themeName, practice, isTactic, lesson as about, josa} from '../words.js';
 import {track, settle, choose as focus} from '../plan.js';
+import {when} from '../insight.js';
 import {reward, upNext} from '../reward.js';
 import BANK from '../puzzles.js';
 
 const level = () => S.puzzleElo ?? S.me.elo ?? 700;
 const any = L => L[Math.floor(Math.random() * L.length)];
 
-/* 언제 있었던 일인지. 오늘, 어제, 지난 화요일, 3월 2일 */
-function when(t) {
-  const day = x => new Date(x).setHours(0, 0, 0, 0), ago = Math.round((day(Date.now()) - day(t)) / 864e5), d = new Date(t);
-  return ago < 1 ? '오늘' : ago < 2 ? '어제' : ago < 8 ? `지난 ${d.toLocaleDateString('ko-KR', {weekday: 'long'})}` : `${d.getMonth() + 1}월 ${d.getDate()}일`;
-}
 function own(n) {
   const theme = themeOf(n) || 'plan', src = {퍼즐: '퍼즐에서', '오페라 게임': '오페라 게임에서'}[n.src] || '대국에서';
   // 가져온 대국은 언제 둔 판인지 모른다
