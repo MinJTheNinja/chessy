@@ -11,7 +11,7 @@ import {makePlan} from '../plan.js';
 import {slider} from '../ruler.js';
 import {upNext} from '../reward.js';
 
-const {NAME, THEMES, say, josa} = words, RED = '#d23a22', GREEN = '#1c7a4a';
+const {NAME, THEMES, say, josa} = words, RED = 'var(--bad)', GREEN = 'var(--good)';
 export const winning = cp => 100 / (1 + Math.exp(-0.00368 * cp)); // 센티폰을 이길 가능성으로
 const doing = m => words.doing?.(m) || `${say(m).split(',')[0]} 두는 수`, themeOf = n => notes.themeOf?.(n) ?? n.theme;
 

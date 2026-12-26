@@ -7,7 +7,7 @@ import {clack} from './voice.js';
 import {why} from './moves.js';
 
 const FILES = [...'abcdefgh'], seen = (n, q) => q.charCodeAt(0) - 97 < n && q[1] <= n; // 보이는 칸인지
-export function arrow(u, color = '#c3301a', flip) {
+export function arrow(u, color = 'var(--bad)', flip) {
   const f = s => { const x = s.charCodeAt(0) - 96.5, y = 8.5 - s[1]; return flip ? [8 - x, 8 - y] : [x, y]; }, [a, b] = f(u.slice(0, 2)), [x, y] = f(u.slice(2, 4)), d = Math.hypot(x - a, y - b), ux = (x - a) / d, uy = (y - b) / d, ex = x - ux * .42, ey = y - uy * .42;
   return `<g fill="${color}" stroke="${color}" opacity=".88"><path d="M${a} ${b}L${ex} ${ey}" stroke-width=".13" stroke-linecap="round"/><path stroke="none" d="M${x - ux * .1} ${y - uy * .1}L${ex - uy * .2} ${ey + ux * .2}L${ex + uy * .2} ${ey - ux * .2}z"/></g>`;
 }

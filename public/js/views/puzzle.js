@@ -119,7 +119,7 @@ export default (app, want) => {
   };
   const reveal = () => {
     hold(); talk.stop(); tries++; count(false); board.onMove = null; app.tools(); app.status('정답이에요.');
-    const m = new Chess(fen).move(mv(answer())); board.play(fen, m); board.arrows = [[uci(m), '#1c7a4a']]; board.draw();
+    const m = new Chess(fen).move(mv(answer())); board.play(fen, m); board.arrows = [[uci(m), 'var(--good)']]; board.draw();
     talk.coach(`${josa(doing(m), '이에요', '예요')}. ${lesson('shown')}`, {speak: false});
     if (z.like) checked(false); else if (z.own) more(); else talk.offer(['다음 퍼즐', next, 'next']);
   };

@@ -4,7 +4,7 @@
 pip install fonttools brotli
 python3 tools/build-fonts.py <원본 폴더>
 
-원본 폴더: PretendardVariable.ttf(npm pretendard).
+제목 글꼴 원본은 tools/head-font에 있다. 원본 폴더: PretendardVariable.ttf(npm pretendard).
 이름이 지정된 OFL이라, 나눈 파일에는 원래 이름을 쓰지 않고 Easymate Text로 부른다.
 화면에 이미 있는 글자는 첫 조각(site)에 모으고, 나머지는 필요할 때만 받는 조각으로 나눈다. 자주 쓰는 순서는 지금 fonts.css의 조각에서 읽는다.
 """
@@ -66,4 +66,8 @@ for name, weight, tag, load in (('Easymate Text', '400 800', 'text', text_font),
     parts += [(f'rare{i + 1}', {c for c in rare if edge[i] <= c < edge[i + 1]}, range(edge[i], edge[i + 1])) for i in range(3)]
     for part, chars, span in reversed(parts):
         if chars: face(name, weight, f'{tag}-{part}', pack(load(), chars, name), span or chars)
+# 제목 글꼴은 직접 그린 것이다(tools/head-font/make.py). 없는 글자는 본문 글꼴이 대신한다
+def head_font(): return TTFont(ROOT / 'tools/head-font/easymate-head.woff2')
+own = set(head_font().getBestCmap())
+for part, chars in (('rest', own - site), ('site', own & site)): face('Easymate Head', '100 900', f'head-{part}', pack(head_font(), chars, 'Easymate Head'), chars)
 (OUT / 'fonts.css').write_text('\n'.join(css) + '\n')

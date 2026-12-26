@@ -40,7 +40,7 @@ export default (app, id) => {
     if (!alive() || c.fen() !== fen || over) return; if (L) shown = {fen, m: advice(d.id, c, L)}; const {m} = shown;
     if (hints === 2) return talk.coach(`이번에는 ${josa(NAME[m.piece], '을', '를')} 움직여 보세요.`);
     const look = black ? '흰 킹의 앞길을 어떻게 막는지' : d.goal === 'promote' ? '폰의 길을 어떻게 여는지' : '검은 킹의 어느 칸을 막는지';
-    board.arrows = [[uci(m), '#1c7a4a']]; board.draw(); talk.coach(`초록 화살표를 보세요. ${josa(doing(m), '이에요', '예요')}. 이 수가 ${look} 생각해 보고 두세요.`);
+    board.arrows = [[uci(m), 'var(--good)']]; board.draw(); talk.coach(`초록 화살표를 보세요. ${josa(doing(m), '이에요', '예요')}. 이 수가 ${look} 생각해 보고 두세요.`);
   };
   const turn = () => {
     hints = 0; board.arrows = []; board.draw(); app.status(`내 차례, ${black ? '검은' : '흰'} 기물이에요.`);

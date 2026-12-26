@@ -47,7 +47,7 @@ export function trip(app, arg) {
   const replies = L => talk.offer(...L.map(([t, f]) => [t, f, 'next', 'reply']));
 
   /* ---------- 판 ---------- */
-  const place = b => { if (!b.f) return; board.n = b.n || 8; board.hero = b.at || null; board.goal = null; board.arrows = (b.hot || []).map(u => [u, '#c3301a']); board.set(whole(b.f), b.last || null, Boolean(b.last)); };
+  const place = b => { if (!b.f) return; board.n = b.n || 8; board.hero = b.at || null; board.goal = null; board.arrows = (b.hot || []).map(u => [u, 'var(--key)']); board.set(whole(b.f), b.last || null, Boolean(b.last)); };
   const free = () => { board.onMove = board.onTap = board.onMiss = null; board.goal = null; talk.offer(); };
   const todo = (b, n) => app.status(b.do ? b.do + (n || '') : '');
   let slip = 0; const wrong = (t, by) => { slip++; talk.coach(t, {by}); };
