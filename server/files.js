@@ -74,7 +74,7 @@ const esc = s => s.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&g
 export function page(route, title, desc, url) {
   const key = 'page:' + route; if (config.production && cache.has(key)) return cache.get(key);
   const css = read('style.css').toString(), hero = route === '/' && css.match(/\.hero::after\{[^}]*url\((\/img\/[\w.-]+)\)/)?.[1];
-  const fonts = [...read('vendor/fonts/fonts.css').toString().matchAll(/url\(((?:text|title)-site[\w.-]+)\)/g)].map(m => m[1]);
+  const fonts = [...read('vendor/fonts/fonts.css').toString().matchAll(/url\((text-site[\w.-]+)\)/g)].map(m => m[1]);
   const early = [
     hero && `<link rel="preload" as="image" href="${image(hero)}" fetchpriority="high">`,
     ...fonts.map(f => `<link rel="preload" as="font" type="font/woff2" href="/vendor/fonts/${f}" crossorigin>`),

@@ -10,6 +10,5 @@ chess.js 1.4.0
   Lichess 공개 퍼즐 데이터베이스(CC0): https://database.lichess.org
   번호가 em으로 시작하는 입문 문제는 EasyMate가 Stockfish로 만들고 검산했다.
 글꼴
-  SUIT(SUNN), 마루 부리(NAVER, NAVER 문화재단): SIL Open Font License 1.1.
-  전문은 /vendor/fonts/SUIT-OFL.txt, /vendor/fonts/MaruBuri-OFL.txt
-  원본(npm @sun-typeface/suit 2.0.5, @kfonts/maruburi 0.1.0)을 필요한 글자끼리 나누어 woff2로 바꾸고, 이름을 Easymate Text, Easymate Title로 바꿨다.
+  Pretendard(길형진): SIL Open Font License 1.1. 전문은 /vendor/fonts/Pretendard-OFL.txt
+  원본(npm pretendard 1.3.9)을 필요한 글자끼리 나누어 woff2로 바꾸고, 이름을 Easymate Text로 바꿨다.

@@ -4,8 +4,8 @@
 pip install fonttools brotli
 python3 tools/build-fonts.py <원본 폴더>
 
-원본 폴더: SUIT-Variable.ttf(npm @sun-typeface/suit), MaruBuri-Bold.ttf(npm @kfonts/maruburi, 네이버 마루 부리).
-두 글꼴 모두 이름이 지정된 OFL이라, 나눈 파일에는 원래 이름을 쓰지 않고 Easymate Text, Easymate Title로 부른다.
+원본 폴더: PretendardVariable.ttf(npm pretendard).
+이름이 지정된 OFL이라, 나눈 파일에는 원래 이름을 쓰지 않고 Easymate Text로 부른다.
 화면에 이미 있는 글자는 첫 조각(site)에 모으고, 나머지는 필요할 때만 받는 조각으로 나눈다. 자주 쓰는 순서는 지금 fonts.css의 조각에서 읽는다.
 """
 import hashlib, io, pathlib, re, sys
@@ -48,17 +48,16 @@ for tag in ('site', 'more1', 'more2', 'more3', 'more4'):
         for c in range(int(a, 16), int(b or a, 16) + 1): add(c)
 for c in range(0xac00, 0xd7a4): add(c)
 
-css = ['/* tools/build-fonts.py가 만든 파일. 손으로 고치지 않는다. 라이선스는 이 폴더의 OFL 파일 두 개에 있다 */']
+css = ['/* tools/build-fonts.py가 만든 파일. 손으로 고치지 않는다. 라이선스는 이 폴더의 OFL 파일에 있다 */']
 def face(name, weight, tag, data, chars=None):
     file = f'{tag}.{hashlib.sha256(data).hexdigest()[:10]}.woff2'; (OUT / file).write_bytes(data)
     css.append(f'@font-face{{font-family:"{name}";font-weight:{weight};font-display:swap;src:url({file}) format("woff2")' + (f';unicode-range:{ranges(chars)}' if chars else '') + '}')
     print(file, len(data) // 1024, 'KB', len(chars or []))
 
 for f in OUT.glob('*.woff2'): f.unlink()
-slim = io.BytesIO(); instantiateVariableFont(TTFont(src / 'SUIT-Variable.ttf'), {'wght': (500, 800)}).save(slim)
+slim = io.BytesIO(); instantiateVariableFont(TTFont(src / 'PretendardVariable.ttf'), {'wght': (400, 800)}).save(slim)
 def text_font(): return TTFont(io.BytesIO(slim.getvalue()))
-def title_font(): return TTFont(src / 'MaruBuri-Bold.ttf')
-for name, weight, tag, load in (('Easymate Text', '500 800', 'text', text_font), ('Easymate Title', '100 900', 'title', title_font)):
+for name, weight, tag, load in (('Easymate Text', '400 800', 'text', text_font),):
     have = set(load().getBestCmap()); hangul = [c for c in rest if c in have]
     parts, at = [('site', site & have, None)], 0
     for n, size in enumerate((300, 400, 600, 900), 1): parts.append((f'more{n}', set(hangul[at:at + size]), None)); at += size
