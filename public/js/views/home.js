@@ -16,7 +16,9 @@ import {start} from './plan.js';
 import {gameList} from './notes.js';
 
 const NTH = ['첫', '두', '세', '네', '다섯', '여섯', '일곱'];
-const SHOW = 'r3kbnr/ppp2ppp/2n5/1N1q4/3P4/5N2/PPP2PPP/R1BQK2R w KQkq - 0 1'; // 나이트가 c7로 뛰면 킹과 룩을 함께 노린다
+// 첫 화면의 예시. 1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 다음 자리다. 숫자와 수순은 Stockfish 19 Lite를 깊이 22(나이트로 폰을 잡는 수는 20)까지 돌려 나온 값 그대로다
+const TRAP = 'r1bqkbnr/pppp1ppp/8/4p3/2BnP3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4', SPRUNG = 'r1b1kbnr/pppp1ppp/8/4N1q1/2BnP3/8/PPPP1PPP/RNBQK2R w KQkq - 1 5';
+const LINES = [['+1.13', '4. Nxd4 exd4 5. O-O Nf6 6. Re1 d6 7. c3 Be7 8. cxd4 d5 9. exd5 Nxd5 10. Qh5 c6 11. Nc3 O-O 12. Nxd5 cxd5 13. Bxd5 Bf6'], ['+1.10', '4. O-O Nxf3+ 5. Qxf3 Qf6 6. Qg3 d6 7. Nc3 c6 8. d4 exd4 9. Ne2 Be7 10. Rd1 Nh6 11. Nxd4 Qg6 12. f3 Qxg3 13. hxg3 O-O'], ['+0.75', '4. Nc3 c6 5. O-O Nxf3+ 6. Qxf3 Nf6 7. d4 d6 8. dxe5 dxe5 9. Qg3 Qc7 10. a4 Nh5 11. Qg5 Nf6 12. Be2 h6 13. Qg3 g5'], ['-0.83', '4. Nxe5 Qg5 5. Bxf7+ Kd8 6. O-O Qxe5 7. d3 Nh6 8. Bd5 c6 9. c3 Nf3+ 10. Qxf3 Bd6 11. Qg3 Qxg3 12. fxg3 cxd5 13. exd5 Ng4']];
 const says = t => el('span', {className: 'name', textContent: t}), bubble = (name, text, by) => el('div', {className: 'bub ' + by}, says(name), p(text));
 const main = (t, f) => el('button', {type: 'button', className: 'main', textContent: t, onclick: f});
 
@@ -34,17 +36,29 @@ function welcome(app) {
       main('시작하기', () => { begin(v); app.go('home'); }), act('둔 대국 가져오기', () => app.go('bring'), 'import', 'quiet'), act('다시 고를게요', () => app.render(), 'prev', 'quiet'));
     return [hero];
   }
-  const way = (t, more, f) => el('li', {}, el('button', {type: 'button', onclick: f}, el('b', {textContent: t}), el('span', {textContent: more}), icon('next')));
   // 첫 그림: 엔진이 고른 수(d8 룩, 체크메이트)를 사람이 묻고 한칸이가 풀어 준다. 그림 속 국면은 6k1/pb3ppp/8/r7/8/8/PP3PPP/3R2K1
   hero.append(el('div', {className: 'hero-pic', aria: {role: 'group', label: '예시. 엔진이 고른 수를 한칸이에게 물어보는 모습'}}, bubble('나', '엔진은 왜 룩을 끝까지 보내래요?', 'by-me'), bubble('한칸이', '킹 앞을 자기 폰들이 막고 있죠? 끝줄에서 체크하면 킹이 나갈 칸이 없어요.', 'by-han')));
-  box.append(h(1, '두는 이유까지 배우는 체스'), p('AI\u00a0엔진이 고른 수가 왜 좋은지, 내가 둔 이유를 듣고 내 눈높이에 맞춰 설명해 줘요.'), h(2, '체스를 얼마나 둬 봤어요?'),
-    el('ul', {className: 'rows ways-in'},
-      way('처음이에요', '한칸이와 이야기하며 기물부터 배워요', () => { begin(450); app.go('trip'); }),
-      way('규칙은 알아요', '한 판 두면서 실력을 맞춰요', () => { S.setup = {...S.setup, elo: 600}; save(); app.go('play', 'now'); }),
-      way('자주 둬요', '내가 둔 대국을 가져와 이해 안 되는 수를 물어봐요', () => app.go('bring'))));
-  return [hero, el('section', {className: 'wide show'}, el('div', {className: 'show-row'}, mini(SHOW, ['b5c7'], ['b5']),
-    el('div', {}, h(2, '이렇게 배워요'),
-      el('div', {className: 'sample'}, el('div', {className: 'c-line'}, face('han'), says('한칸이'), p('이 자리에서 캐슬링한 이유는 무엇인가요?')), el('div', {className: 'u-line'}, says('나'), p('킹을 안전하게 하려고 캐슬링했어요.')), el('div', {className: 'c-line'}, face('han'), says('한칸이'), p('킹을 먼저 챙긴 건 좋은 습관이에요. 그런데 나이트가 c7로 뛰면 체크예요. 그때 나이트가 또 무엇을 노리고 있나요?'))))))];
+  const trip = () => { begin(450); app.go('trip'); }, now = () => { S.setup = {...S.setup, elo: 600}; save(); app.go('play', 'now'); }, bring = () => app.go('bring');
+  const way = (t, who, pic, f) => el('li', {}, el('button', {type: 'button', onclick: f}, el('span', {className: 'tile'}, img(pic)), el('span', {className: 'say'}, el('b', {textContent: t}), el('span', {textContent: who})), icon('next')));
+  const good = (t, more) => el('li', {}, h(3, t), p(more));
+  box.append(h(1, '두는 이유까지 배우는 체스'), p('AI\u00a0엔진이 고른 수가 왜 좋은지, 내가 둔 이유를 듣고 내 눈높이에 맞춰 설명해 줘요.'), el('div', {className: 'first'}, main('한 판 둬 보기', now), act('체스가 처음이에요', trip, 'next', 'quiet')));
+  return [hero,
+    // 엔진만 볼 때: 답은 있는데 이유가 없다
+    el('section', {className: 'wide alone'}, h(2, '엔진은 답을 알려 줘요. 이유는 빼고요.'),
+      el('figure', {className: 'alone-fig', aria: {label: '예시. 체스 엔진 분석 화면을 보며 이해하지 못하는 모습'}},
+        el('div', {className: 'eng'}, el('i', {className: 'eng-bar', aria: {hidden: true}}, el('u')), mini(TRAP, ['f3d4']),
+          el('div', {className: 'eng-out', lang: 'en'}, el('p', {className: 'eng-top'}, el('b', {textContent: '+1.13'}), el('span', {textContent: 'Stockfish 19 Lite'}), el('span', {textContent: 'depth 22'})),
+            el('ol', {}, LINES.map(([v, l]) => el('li', {}, el('b', {textContent: v}), el('span', {textContent: l})))))),
+        bubble('나', '+1.13이면 얼마나 좋은 거예요?', 'by-me ask-1'), bubble('나', '이 줄은 어떻게 읽어요?', 'by-me ask-2'), bubble('나', 'e5 폰이 공짜인데 왜 안 잡아요?', 'by-me ask-3'))),
+    // 같은 자리를 한칸이와 볼 때
+    el('section', {className: 'wide show'}, el('div', {className: 'show-row'}, mini(SPRUNG, ['g5e5', 'g5g2'], ['e5', 'g2']),
+      el('div', {}, h(2, '한칸이는 내 생각에서 시작해요'),
+        el('div', {className: 'sample'}, el('div', {className: 'c-line'}, face('han'), says('한칸이'), p('나이트로 e5 폰을 잡고 싶었던 이유가 뭐예요?')), el('div', {className: 'u-line'}, says('나'), p('지키는 기물이 없어서 공짜 같았어요.')), el('div', {className: 'c-line'}, face('han'), says('한칸이'), p('지키는 기물이 없다는 건 잘 봤어요! 그런데 퀸이 g5로 나오면 두 곳을 한꺼번에 노려요. 내 나이트, 그리고 또 어디일까요?'))),
+        act('내가 둔 대국으로 물어보기', bring, 'next')))),
+    el('section', {className: 'wide merits'}, h(2, '답보다 생각이 남도록 만들었어요'),
+      el('ul', {}, good('먼저 물어봐요', '왜 그렇게 뒀는지 듣고, 맞게 본 것부터 짚어 줘요.'), good('부를 때만 말해요', '두는 동안에는 조용히 있어요. 언제 끼어들지는 내가 정해요.'), good('내 실수로 연습해요', '놓친 장면을 모아 뒀다가, 잊을 때쯤 다시 둬 보게 해요.'))),
+    el('section', {className: 'wide pick-start'}, h(2, '어디서부터 시작할까요?'),
+      el('ul', {className: 'places'}, way('기물 움직이는 법부터 배우기', '체스가 처음이라면', 'wp', trip), way('한 판 두면서 실력 맞추기', '규칙은 안다면', 'wn', now), way('내 대국 가져와서 물어보기', '이미 자주 둔다면', 'wq', bring)))];
 }
 
 /* 할 일 하나를 판과 한 문장으로 보여 준다 */
