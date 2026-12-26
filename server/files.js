@@ -62,7 +62,7 @@ const code = p => versions ? `/v/${versions.code}${p}` : p, image = p => version
 
 /* ---------- 첫 화면 HTML ---------- */
 // 그 화면에 필요한 모듈을 한 번에 받게 한다. import 문을 따라가며 찾으므로 목록을 손으로 고칠 일이 없다
-const VIEW = {'/': 'home', '/opera': 'learn', '/moment': 'notes'};
+const VIEW = {'/': 'home', '/opera': 'archive', '/replay': 'archive', '/moment': 'notes'};
 function modules(route) {
   const seen = new Set(), walk = f => {
     if (seen.has(f)) return; const src = file(f)?.body.toString(); if (src === undefined) return; seen.add(f);

@@ -1,20 +1,17 @@
 import {Chess} from '../../vendor/chess.js';
-import {el, h, p, act, img, icon, wait, calm} from '../ui.js';
-import {S, save} from '../state.js';
+import {el, h, p, act, img, icon, calm} from '../ui.js';
+import {S} from '../state.js';
 import {mini} from '../board.js';
-import {THEMES, doing, practice, josa} from '../words.js';
+import {THEMES, doing, practice} from '../words.js';
 import {weak, dueNotes} from '../notes.js';
-import {track, skipRules, newcomer} from '../plan.js';
-import {reward, upNext} from '../reward.js';
+import {skipRules, newcomer} from '../plan.js';
 import {uci} from '../tactics.js';
-import {EXTRA, PGN, at, SC} from '../story.js';
+import {EXTRA} from '../story.js';
 import {TRIP, LAST} from '../course.js';
 import {face} from '../talk.js';
 import {DRILLS} from '../endings.js';
-import {warm} from '../engine.js';
 
 const did = id => S.drills?.[id]?.ok > 0;
-const mark = id => { S.drills ??= {}; S.drills[id] = {ok: (S.drills[id]?.ok || 0) + 1, t: Date.now()}; save(); };
 
 /* 큰 판 하나와 이름 목록. 이름에 닿으면 판과 설명이 바뀐다 */
 function tactics(app) {
@@ -44,8 +41,7 @@ export function learn(app) {
     due.length && place('wk', '내가 놓친 장면', '때가 되어 다시 꺼내 온 장면이에요', () => app.go('puzzle', 'mine')),
     place('wn', '실력에 맞는 퍼즐', '지금 Elo에 맞는 문제를 하나씩 풀어요', () => app.go('puzzle')),
     place('bb', '전술 하나씩', '포크, 핀, 메이트를 골라서 익혀요', to('tactics')),
-    place('wr', '이긴 판 끝내기', '앞선 판을 컴퓨터와 끝까지 둬요', to('ends')),
-    place('bq', '명경기 따라 두기', '1858년 파리, 오페라 게임', () => app.go('opera'))].filter(Boolean)))];
+    place('wr', '이긴 판 끝내기', '앞선 판을 컴퓨터와 끝까지 둬요', to('ends'))].filter(Boolean)))];
 }
 function tacticPage(app) {
   const picked = weak().some(w => w.w > .3 && practice(w.k) === w.k);
@@ -60,32 +56,4 @@ function rulePage(app) {
     el('ol', {className: 'rooms'}, TRIP.map((c, i) => room(c.who, `${i + 1}장. ${c.h}`, c.what, i < S.chapter, i === S.chapter, () => walk(i)))),
     h(2, '대국에서 처음 보면 놀라는 규칙', 'gap'), el('ul', {className: 'rooms'}, EXTRA.map((x, i) => room(['wk', 'han', 'bk'][i], x.h, x.what, did(x.id), false, () => walk(LAST + 1 + i)))),
     first && act('규칙은 이미 알아요', () => { skipRules(); app.go('learn'); }, 'check', 'quiet')].filter(Boolean);
-}
-
-let scene = 0;
-export function opera(app) {
-  warm(); const {board, talk} = app, alive = app.alive(), s = SC[scene], q = at(s.n), prev = scene > 0 && ['이전 장면', () => { scene--; app.render(); }, 'prev', 'quiet'];
-  board.set(q.fen, q.last); app.status('오페라 게임, 1858년 파리. 모피는 흰 기물이에요.'); app.tools(); talk.ask('', false); talk.head.append(h(1, s.h)); s.t.forEach((t, i) => talk.coach(t, {more: i > 0}));
-  const go = async () => {
-    talk.stop(); talk.offer();
-    for (let i = board.game.fen() === q.fen ? s.n + 1 : s.n + 2; i <= SC[scene + 1].n; i++) { const x = at(i); board.set(x.fen, x.last, true); await wait(calm.matches ? 0 : 560); if (!alive()) return; }
-    scene++; app.render();
-  };
-  if (!s.q) {
-    if (scene < SC.length - 1) return talk.offer([scene ? '이어서 보기' : '대국 시작', go], prev);
-    mark('opera'); const redo = ['처음부터 다시', () => { scene = 0; app.render(); }, 'redo', 'quiet'];
-    if (!reward(app, track('opera'), redo)) talk.offer(upNext(app) || ['컴퓨터와 한 판 두기', () => app.go('play'), 'play'], redo); return;
-  }
-  const reveal = () => {
-    talk.stop(); const r = at(s.n + 1); board.onMove = null; board.set(r.fen, r.last, true); talk.ask('', false);
-    talk.coach(`모피의 선택은 ${josa(doing(r.last), '이에요', '예요')}. ${s.a}`); talk.offer(['이어서 보기', go]);
-  };
-  const pick = () => {
-    talk.stop(); board.set(q.fen, q.last); talk.about({fen: q.fen, scene: 'opera', ask: 'question'}); talk.ask('판에서 수를 고르거나 생각을 말해 보세요'); talk.offer(['모피의 수 보기', reveal, 'next', 'quiet'], prev);
-    board.onMove = m => {
-      board.onMove = null; talk.stop(); board.play(q.fen, m); const same = m.san === PGN[s.n], o = () => talk.offer(['모피의 수 보기', reveal], ['다른 수 고르기', pick, 'undo', 'quiet']);
-      talk.coach(same ? '모피도 이 수를 뒀어요! 왜 이 수였을지 말해 볼까요?' : '왜 이 수를 골랐어요?'); talk.about({fen: q.fen, m, scene: 'opera', src: '오페라 게임', ask: 'why', after: o}); talk.ask('떠오른 그대로 말해 주세요'); o();
-    };
-  };
-  talk.coach(s.q, {more: true}); pick();
 }

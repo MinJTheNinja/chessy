@@ -199,3 +199,7 @@ body:has(.stage:not(.setting)){height:100vh;height:var(--vh,100dvh);min-height:0
 .glance>.g-wait{grid-column:2;padding-left:18px!important;font-size:15.5px}
 .after{flex-direction:column;align-items:stretch;gap:10px}}
 @media(max-height:520px) and (orientation:landscape){.spot-row{grid-template-columns:auto minmax(0,1fr);gap:24px}.spot-board{width:calc(100vh - 80px);min-width:0}}
+/* 명경기 자료실 */
+.find{display:flex;align-items:center;gap:12px;max-width:520px;margin:26px 0 0;border-bottom:2px solid var(--ink)}.find .icon{width:22px;flex:none}.find input{flex:1;min-width:0;height:52px;border:0;background:none;padding:0;font-size:19px;outline:0;border-radius:0;appearance:none}.find input::placeholder{color:var(--soft);opacity:1}.find:focus-within{border-color:var(--key)}
+.shelf h2{margin-top:clamp(40px,5vw,64px)}.library .boards button{width:100%}.library .boards b{font-size:19px;line-height:1.35}.library .when{display:flex;align-items:center;gap:6px;font-weight:700}.library .when .icon{width:17px;color:var(--good)}.library .vs{color:var(--ink)}.library .what{margin-top:3px;line-height:1.5}
+@media(max-width:900px){.find{margin-top:18px}.find input{font-size:17px;height:48px}.library .boards b{font-size:17px}.library .boards span{font-size:14px}}

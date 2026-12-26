@@ -189,3 +189,17 @@ test('조사와 말투', () => {
   const c = new Chess('4k3/3P4/2n5/1P6/8/5N2/8/4K2R w K - 0 1'), m = s => new Chess(c.fen()).move(s);
   assert.equal(doing(m('Ng5')), '나이트를 g5로 두는 수'); assert.equal(doing(m('bxc6')), '폰으로 c6의 나이트를 잡는 수'); assert.equal(doing(m('O-O')), '킹 쪽 캐슬링'); assert.match(say(m('bxc6')), /나이트 잡기/);
 });
+
+test('명경기 자료실: 기보와 장면, 설명에 나오는 수순이 규칙에 맞는다', async () => {
+  const {GAMES, spot, find} = await import('../public/js/archive.js');
+  assert.equal(new Set(GAMES.map(g => g.id)).size, GAMES.length);
+  for (const g of GAMES) {
+    assert.ok(spot(g, g.pgn.length).fen, g.id); assert.equal(g.sc[0].n, 0); assert.equal(g.sc.at(-1).n, g.pgn.length, g.id);
+    g.sc.forEach((s, i) => { assert.ok(!i || s.n > g.sc[i - 1].n, g.id + s.n); assert.ok(![...s.t, s.q || '', s.a || ''].some(t => /니다|습니까/.test(t)), g.id); if (s.q) assert.ok((spot(g, s.n).fen.split(' ')[1] === 'w' ? g.w : g.b).includes(g.by), g.id + s.n); });
+  }
+  const LINES = {immortal: ['40 Nxg7+ Kd8 Qf6+ Nxf6 Be7#'], evergreen: ['40 Qxd7+ Kxd7 Bf5+ Kc6 Bd7#'], steinitz: ['42 Rxe7+ Qxe7 Rxc8+', '42 Rxe7+ Kxe7 Re1+'], rubinstein: ['49 Rh3 Qxe4 Rxh2#'], marshall: ['37 Nd4', '36 Rxd5 exd5 Qxe8+', '45 Qg3 hxg3 Ne2#', '45 Qg3 fxg3 Ne2+ Kh1 Rxf1#', '45 Qg3 Qxg3 Ne2+ Kh1 Nxg3+'],
+    kinghunt: ['20 Qxh7+ Kxh7 Nxf6+ Kh8 Ng6#', '34 O-O-O#', '34 Kd2#'], capablanca: ['70 Bxf7+ Rxf7 b8=Q+ Kh7 Rxh6+ Kxh6 Qh8+ Kg6 Qh5#'], alekhine: ['51 Re3 fxe3 Qxg3+', '61 Ne4 fxe3 Nxd2'], century: ['21 Na4 Nxa4 Nxe4', '33 Be6 Bxe6 Qb5+ Kg1 Ne2+ Kf1 Ng3+ Kg1 Qf1+ Rxf1 Ne2#'], spassky: ['42 Nxe5+ Kh7 Qe4+ g6 Rxf8'],
+    octopus: ['67 Nf2+ Rxf2 Bxd3'], polgar: ['31 Ne3 Qxg5 Nf3#'], deepblue: ['14 Nxe6 fxe6 Bg6+'], kasparov: ['48 Re7+ Qxe7 Qxd4+ Kb8 Qb6+ Bb7 Nc6+', '70 Bf1 Qxf1 Qc2+ Ke1 Re7+'], anand: ['31 Nde5 fxe5 Qxd4+ Kh1 Qg1+ Rxg1 Nf2#'], carlsen: ['98 Qh6+ Kxh6 Rh8#', '98 Qh6+ gxh6 Rxf7#']};
+  for (const [id, L] of Object.entries(LINES)) for (const line of L) { const [n, ...moves] = line.split(' '), c = new Chess(spot(GAMES.find(g => g.id === id), +n).fen); for (const m of moves) assert.equal(c.move(m).san, m, `${id} ${line}`); }
+  assert.deepEqual(find('피셔').map(g => g.id), ['century', 'reykjavik']); assert.deepEqual(find('1972').map(g => g.id), ['reykjavik']); assert.ok(find('fischer').length === 2 && find('1910년대').length === 3 && find('퀸 희생').length > 3 && !find('없는사람').length);
+});
