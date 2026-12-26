@@ -56,5 +56,5 @@ export default app => {
 let script;
 function googleButton(node, client_id, done) {
   script ??= new Promise((ok, no) => { const s = el('script', {src: 'https://accounts.google.com/gsi/client', async: true, onload: ok, onerror: no}); document.head.append(s); });
-  script.then(() => { if (!node.isConnected) return; google.accounts.id.initialize({client_id, callback: r => done(r.credential)}); google.accounts.id.renderButton(node, {theme: 'outline', size: 'large', shape: 'rectangular', text: 'continue_with', locale: 'ko', width: Math.min(340, node.clientWidth)}); }).catch(() => { script = null; node.replaceChildren(p('Google 로그인을 불러오지 못했어요. 이메일로 로그인해 주세요.', 'small')); });
+  script.then(() => { if (!node.isConnected) return; google.accounts.id.initialize({client_id, callback: r => done(r.credential)}); google.accounts.id.renderButton(node, {theme: 'outline', size: 'large', shape: 'rectangular', text: 'continue_with', locale: 'ko', width: Math.min(400, node.nextElementSibling.clientWidth)}); }).catch(() => { script = null; node.replaceChildren(p('Google 로그인을 불러오지 못했어요. 이메일로 로그인해 주세요.', 'small')); });
 }
