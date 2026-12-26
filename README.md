@@ -42,7 +42,9 @@ Upstash Redis, Metered TURN, NVIDIA 번역은 새 사이트가 쓰지 않는다.
 
 AI 코치는 하루 사용량을 제한한다. `COACH_DAILY_GUEST`(기본 10), `COACH_DAILY_USER`(60), `COACH_DAILY_TOTAL`(1500)로 바꾼다. Anthropic Console에서도 월 한도를 걸어 둔다. 기본 모델 `claude-opus-5-6`은 30일 데이터 보관이 필요하고, `COACH_MODEL`로 바꿀 수 있다.
 
-이메일 확인 없이 가입할 수 있어서, 손님과 가입한 지 하루가 안 된 비밀번호 계정은 따로 센다. `COACH_DAILY_NEW`(20), 한 인터넷 주소에서 함께 쓰는 `COACH_DAILY_PLACE`(300), 전체의 70%까지. 한 주소의 하루 가입은 `SIGNUP_DAILY_PLACE`(40). 학교나 행사장에서 여러 명이 쓰는 날에는 뒤의 두 값을 늘린다. 목소리는 코치가 방금 한 말과 화면 코드에 있는 낱말로 된 대사만 읽는다(`server/voice.js`).
+이메일 가입은 메일로 받은 여섯 자리 코드를 넣어야 끝난다. 보내는 계정은 `MAIL_USER`와 `MAIL_PASSWORD`(Gmail은 2단계 인증을 켠 뒤 만드는 앱 비밀번호)이고, 비어 있으면 이메일 가입이 닫히고 Google 가입만 된다. 하루 메일은 `MAIL_DAILY_TOTAL`(400)통까지.
+
+손님과 가입한 지 하루가 안 된 비밀번호 계정은 코치 사용량을 따로 센다. `COACH_DAILY_NEW`(20), 한 인터넷 주소에서 함께 쓰는 `COACH_DAILY_PLACE`(300), 전체의 70%까지. 한 주소의 하루 가입은 `SIGNUP_DAILY_PLACE`(40). 학교나 행사장에서 여러 명이 쓰는 날에는 뒤의 두 값을 늘린다. 목소리는 코치가 방금 한 말과 화면 코드에 있는 낱말로 된 대사만 읽는다(`server/voice.js`).
 
 ## 상태 확인
 

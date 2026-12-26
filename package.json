@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "description": "EasyMate: 두는 이유까지 배우는 AI 체스 코치",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node --env-file-if-exists=.env server/index.js",
     "dev": "node --env-file-if-exists=.env --watch server/index.js",
@@ -13,7 +15,10 @@
   "dependencies": {
     "@anthropic-ai/sdk": "1.25.0",
     "chess.js": "1.4.0",
+    "nodemailer": "11.4.0",
     "pg": "8.23.1"
   },
-  "devDependencies": { "stockfish": "19.0.2" }
+  "devDependencies": {
+    "stockfish": "19.0.2"
+  }
 }

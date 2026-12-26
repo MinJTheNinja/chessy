@@ -23,6 +23,12 @@ export const config = {
   coachPerNew: Number(env.COACH_DAILY_NEW || 20), // 가입한 지 하루가 안 된 비밀번호 계정
   coachPerPlace: Number(env.COACH_DAILY_PLACE || 300), // 한 인터넷 주소에서 손님과 새 계정이 함께 쓰는 몫
   signupsPerPlace: Number(env.SIGNUP_DAILY_PLACE || 40), // 학교나 행사장은 여러 명이 한 주소를 쓴다
+  // 가입 인증코드를 보내는 메일. 둘 다 없으면 이메일 가입은 닫히고 Google 가입만 된다
+  mailUser: env.MAIL_USER || '',
+  mailPassword: (env.MAIL_PASSWORD || '').replace(/\s/g, ''), // Google이 네 글자씩 띄어 보여 주는 대로 붙여 넣어도 된다
+  mailHost: env.MAIL_HOST || 'smtp.gmail.com',
+  mailPort: Number(env.MAIL_PORT || 465),
+  mailTotal: Number(env.MAIL_DAILY_TOTAL || 400), // 개인 Gmail은 하루 500통까지
   coachTotal: Number(env.COACH_DAILY_TOTAL || 1500),
   elevenKey: env.ELEVENLABS_API_KEY || '',
   elevenVoice: env.ELEVENLABS_VOICE_ID || '',

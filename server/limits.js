@@ -53,4 +53,4 @@ export function coachCaps(req, user) {
   if (user && !isNew(user)) return [[who, config.coachPerUser, 'actor'], all];
   return [[who, user ? config.coachPerNew : config.coachPerGuest, 'actor'], ['at:' + place(req), config.coachPerPlace, 'place'], ['new', Math.floor(config.coachTotal * .7), 'total'], all];
 }
-export async function sweep() { if (pool) { await query(`DELETE FROM easymate_usage WHERE day < CURRENT_DATE - 7`); await query('DELETE FROM sessions WHERE expires_at <= NOW()'); } }
+export async function sweep() { if (pool) { await query(`DELETE FROM easymate_usage WHERE day < CURRENT_DATE - 7`); await query('DELETE FROM easymate_codes WHERE expires_at < NOW()'); await query('DELETE FROM sessions WHERE expires_at <= NOW()'); } }

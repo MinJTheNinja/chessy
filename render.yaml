@@ -23,6 +23,11 @@ services:
         sync: false
       - key: NEXT_PUBLIC_POSTHOG_HOST
         value: https://us.i.posthog.com
+      # 가입 인증코드를 보내는 메일. Gmail 주소와 앱 비밀번호
+      - key: MAIL_USER
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
       # 새로 넣을 값
       - key: ANTHROPIC_API_KEY
         sync: false

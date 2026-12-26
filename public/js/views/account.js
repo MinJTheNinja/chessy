@@ -29,30 +29,40 @@ function mine(app, page, says) {
     out, act('계정을 지우고 싶어요', () => { gone.hidden = !gone.hidden; }, 'trash', 'quiet'), gone, says);
 }
 
-let joining = false;
+let joining = false, waiting = null; // waiting: 코드를 기다리는 가입 정보. 새로고침하면 사라진다
 export default app => {
   const page = el('div', {className: 'narrow'}), says = alertLine(); says.setAttribute('role', 'alert');
   if (app.user) { mine(app, page, says); add(page, rest(app)); return [page]; }
   if (app.known === 'wait') { page.append(h(1, '로그인'), p('로그인 상태를 확인하고 있어요.')); return [page]; }
   if (app.known === 'fail') { page.append(h(1, '로그인'), p('지금은 로그인을 확인하지 못했어요. 기록은 이 브라우저에 안전하게 남아 있어요.'), act('다시 확인하기', () => { app.known = 'wait'; app.render(); app.hello(); }, 'redo')); return [page]; }
   if (!app.server.accounts) { page.append(h(1, '로그인'), p('이 화면에서는 로그인을 쓸 수 없어요. 기록은 이 브라우저에 저장돼요.')); return [page]; }
-  const canGoogle = Boolean(app.server.googleClientId);
+  const canGoogle = Boolean(app.server.googleClientId), closed = joining && !app.server.mail;
   const enter = async (path, body) => {
     says.textContent = '';
     try {
-      const {user, linked} = await post(path, body); app.user = user; await connect(user); app.header(); app.go('home');
+      const {user, linked, sent} = await post(path, body); if (sent) { waiting = body; app.render(); return; }
+      waiting = null; joining = false; app.user = user; await connect(user); app.header(); app.go('home');
       if (linked) app.flash('이제 이 계정은 Google로 로그인해요. 예전 비밀번호는 더 쓰지 않아도 돼요.');
     } catch (e) { says.textContent = e.message + (canGoogle && path.endsWith('/login') && /비밀번호가 맞지/.test(e.message) ? ' ' + mailHint : ''); }
   };
   const field = (id, label, type, auto, extra = {}) => el('label', {htmlFor: id}, el('span', {textContent: label}), el('input', {id, name: id, type, autocomplete: auto, required: true, className: 'field', ...extra}));
+  if (waiting) return codePage(app, page, says, field, enter);
   const form = el('form', {onsubmit: e => { e.preventDefault(); const d = Object.fromEntries(new FormData(form)); enter(joining ? '/api/auth/signup' : '/api/auth/login', d); }},
     joining && field('name', '이름', 'text', 'nickname', {maxLength: 40}), field('email', '이메일', 'email', 'email'), field('password', '비밀번호', 'password', joining ? 'new-password' : 'current-password', joining ? {minLength: 8} : {}),
-    says, el('button', {className: 'main', textContent: joining ? '가입하기' : '로그인'}));
+    says, el('button', {className: 'main', textContent: joining ? '인증코드 받기' : '로그인'}));
   const g = el('div', {className: 'google'});
-  page.append(h(1, joining ? '가입하기' : '로그인'), p(`기존 EasyMate 회원은 쓰던 계정 그대로 로그인하면 돼요.${canGoogle ? ' Google로 한 번 들어온 계정은 다음부터도 Google로 로그인해요.' : ''}`), g, form,
+  page.append(h(1, joining ? '가입하기' : '로그인'), p(`기존 EasyMate 회원은 쓰던 계정 그대로 로그인하면 돼요.${canGoogle ? ' Google로 한 번 들어온 계정은 다음부터도 Google로 로그인해요.' : ''}`), g, closed ? p('지금은 Google로만 가입할 수 있어요.') : form,
     act(joining ? '이미 계정이 있어요' : '처음이에요. 가입할게요', () => { joining = !joining; app.render(); }, 'user', 'quiet'));
   add(page, rest(app)); if (canGoogle) googleButton(g, app.server.googleClientId, credential => enter('/api/auth/google', {credential})); return [page];
 };
+/* 메일로 보낸 여섯 자리를 넣는 화면 */
+function codePage(app, page, says, field, enter) {
+  const go = el('button', {className: 'main', textContent: '가입 마치기'}), box = field('code', '인증코드 여섯 자리', 'text', 'one-time-code', {inputMode: 'numeric', maxLength: 7, pattern: '[0-9 ]{6,7}', title: '숫자 여섯 자리'});
+  const form = el('form', {onsubmit: async e => { e.preventDefault(); if (go.disabled) return; go.disabled = true; await enter('/api/auth/signup', {...waiting, code: new FormData(form).get('code')}); go.disabled = false; }}, box, says, go);
+  const again = act('코드 다시 받기', async () => { says.textContent = ''; try { await post('/api/auth/signup', waiting); says.textContent = '코드를 새로 보냈어요. 먼저 받은 코드는 쓸 수 없어요.'; } catch (e) { says.textContent = e.message; } }, 'redo', 'quiet');
+  page.append(h(1, '메일을 확인해 주세요'), p(`${waiting.email}로 여섯 자리 숫자를 보냈어요. 10분 안에 넣어 주세요. 보이지 않으면 스팸함도 살펴봐 주세요.`), form, again, act('이메일 고치기', () => { waiting = null; app.render(); }, 'pencil', 'quiet'));
+  queueMicrotask(() => box.querySelector('input').focus()); return [page];
+}
 let script;
 function googleButton(node, client_id, done) {
   script ??= new Promise((ok, no) => { const s = el('script', {src: 'https://accounts.google.com/gsi/client', async: true, onload: ok, onerror: no}); document.head.append(s); });

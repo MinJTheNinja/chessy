@@ -5,15 +5,18 @@ import crypto from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {Chess} from 'chess.js';
 import {mock, seen} from './mock-claude.mjs';
+import {mail, inbox, codeFor} from './mock-mail.mjs';
 
 const DB = process.env.TEST_DATABASE_URL || '', withDb = {skip: !DB && 'TEST_DATABASE_URL 없음'};
-await new Promise(r => mock.listen(0, r));
-Object.assign(process.env, {DATABASE_URL: DB, ANTHROPIC_API_KEY: 'test', ANTHROPIC_BASE_URL: `http://127.0.0.1:${mock.address().port}`, COACH_DAILY_GUEST: '3', GOOGLE_CLIENT_ID: 'client-1', SITE_URL: 'https://preview.example'});
+await new Promise(r => mock.listen(0, r)); await new Promise(r => mail.listen(0, '127.0.0.1', r));
+Object.assign(process.env, {DATABASE_URL: DB, ANTHROPIC_API_KEY: 'test', ANTHROPIC_BASE_URL: `http://127.0.0.1:${mock.address().port}`, COACH_DAILY_GUEST: '3', MAIL_USER: 'team@test.dev', MAIL_PASSWORD: 'x y', MAIL_HOST: '127.0.0.1', MAIL_PORT: String(mail.address().port), GOOGLE_CLIENT_ID: 'client-1', SITE_URL: 'https://preview.example'});
 const {server} = await import('../server/index.js'), auth = await import('../server/auth.js'), db = await import('../server/db.js'), {buildCoach, stripHabit, readGot} = await import('../public/js/prompt.js');
 let base; before(() => new Promise(r => server.listen(0, () => { base = `http://127.0.0.1:${server.address().port}`; r(); })));
-after(async () => { server.close(); server.closeAllConnections(); mock.close(); mock.closeAllConnections(); await db.pool?.end(); });
+after(async () => { server.close(); server.closeAllConnections(); mock.close(); mock.closeAllConnections(); mail.close(); await db.pool?.end(); });
 const call = (method, path, body, headers = {}) => fetch(base + path, {method, redirect: 'manual', headers: {'content-type': 'application/json', 'cf-connecting-ip': 'test-' + process.pid, ...headers}, body: body && JSON.stringify(body)});
 const cookieOf = r => r.headers.get('set-cookie').split(';')[0];
+// 메일로 온 코드까지 넣어 가입한다
+const join = async body => { const a = await call('POST', '/api/auth/signup', body); assert.deepEqual([a.status, await a.json()], [200, {sent: true}]); assert.equal(a.headers.get('set-cookie'), null); return call('POST', '/api/auth/signup', {...body, code: codeFor(body.email)}); };
 const FEN = new Chess().fen(), talk = (content, extra = {}) => ({kind: 'talk', fen: FEN, u: 'e2e4', grade: '좋은 수', elo: 900, top: [{cp: 30, mate: null, pv: ['e2e4', 'e7e5']}], mine: {cp: 30, mate: null, pv: ['e2e4', 'e7e5']}, turns: [{role: 'user', content}], ...extra});
 
 test('화면 주소마다 제목과 대표 주소가 들어간다', async () => {
@@ -63,7 +66,7 @@ test('옛 사이트 회원이 같은 비밀번호와 쿠키로 들어온다', wi
   assert.deepEqual((await db.query('SELECT profile FROM users WHERE id=$1', [id])).rows[0].profile, {easyElo: 1130, streak: 4}); await auth.remove(id);
 });
 test('가입, 기록 저장, 두 기기 충돌, 로그아웃, 탈퇴', withDb, async () => {
-  const email = `t${Date.now()}@test.dev`, r = await call('POST', '/api/auth/signup', {email, password: 'longenough', name: '새 회원'}); assert.equal(r.status, 200); const cookie = cookieOf(r);
+  const email = `t${Date.now()}@test.dev`, r = await join({email, password: 'longenough', name: '새 회원'}); assert.equal(r.status, 200); const cookie = cookieOf(r);
   assert.equal((await call('POST', '/api/auth/signup', {email, password: 'longenough'})).status, 409); assert.equal((await call('POST', '/api/auth/signup', {email: 'x', password: 'longenough'})).status, 400); assert.equal((await call('GET', '/api/progress')).status, 401);
   assert.deepEqual(await (await call('GET', '/api/progress', null, {cookie})).json(), {data: null, rev: 0, owner: email});
   const put = (data, rev, c = cookie, owner = email) => call('PUT', '/api/progress', {data, rev, owner}, {cookie: c});
@@ -83,23 +86,23 @@ test('아이디로 기보 가져오기', async () => {
 });
 
 test('로그인한 회원과 기록의 주인이 다르면 저장하지 않는다', withDb, async () => {
-  const join = async n => { const email = `o${n}${Date.now()}@test.dev`; return {email, cookie: cookieOf(await call('POST', '/api/auth/signup', {email, password: 'longenough'}))}; }, a = await join('a'), b = await join('b');
+  const make2 = async n => { const email = `o${n}${Date.now()}@test.dev`; return {email, cookie: cookieOf(await join({email, password: 'longenough'}))}; }, a = await make2('a'), b = await make2('b');
   const r = await call('PUT', '/api/progress', {data: {notes: ['A의 비밀']}, rev: 0, owner: a.email}, {cookie: b.cookie}); assert.equal(r.status, 409); assert.equal((await r.json()).data, undefined);
   assert.equal((await call('PUT', '/api/progress', {data: {notes: []}, rev: 0}, {cookie: b.cookie})).status, 409);
   assert.deepEqual(await (await call('GET', '/api/progress', null, {cookie: b.cookie})).json(), {data: null, rev: 0, owner: b.email});
 });
 test('배포 전에 열어 둔 옛 화면의 저장도 받되, 기록 안의 주인을 확인한다', withDb, async () => {
-  const email = `l${Date.now()}@test.dev`, cookie = cookieOf(await call('POST', '/api/auth/signup', {email, password: 'longenough'})), put = (data, rev) => call('PUT', '/api/progress', {data, rev}, {cookie});
+  const email = `l${Date.now()}@test.dev`, cookie = cookieOf(await join({email, password: 'longenough'})), put = (data, rev) => call('PUT', '/api/progress', {data, rev}, {cookie});
   assert.equal((await put({owner: email, chapter: 1}, 0)).status, 200); const r = await put({owner: 'other@test.dev', chapter: 9}, 1); assert.equal(r.status, 409); assert.equal((await r.json()).data, undefined);
   assert.equal((await (await call('GET', '/api/progress', null, {cookie})).json()).data.chapter, 1);
 });
 test('반으로 잘린 이모지와 NUL 글자가 있어도 저장된다', withDb, async () => {
-  const email = `e${Date.now()}@test.dev`, cookie = cookieOf(await call('POST', '/api/auth/signup', {email, password: 'longenough'}));
+  const email = `e${Date.now()}@test.dev`, cookie = cookieOf(await join({email, password: 'longenough'}));
   const r = await call('PUT', '/api/progress', {data: {why: '좋은 수 😀'.slice(0, -1) + '\0'}, rev: 0, owner: email}, {cookie}); assert.equal(r.status, 200);
   assert.equal((await (await call('GET', '/api/progress', null, {cookie})).json()).data.why, '좋은 수 \uFFFD');
 });
 test('이메일 주인이 Google로 처음 들어오면 먼저 만든 비밀번호와 로그인은 무효가 된다', withDb, async () => {
-  const email = `v${Date.now()}@test.dev`, password = 'attacker-pw', cookie = cookieOf(await call('POST', '/api/auth/signup', {email, password})), sub = 's' + Date.now();
+  const email = `v${Date.now()}@test.dev`, password = 'attacker-pw', cookie = cookieOf(await join({email, password})), sub = 's' + Date.now();
   await call('PUT', '/api/progress', {data: {chapter: 3}, rev: 0, owner: email}, {cookie});
   const u = await auth.google({credential: make({email, sub})}, keys); assert.equal(u.linked, true);
   assert.equal((await call('GET', '/api/progress', null, {cookie})).status, 401); assert.equal((await call('POST', '/api/auth/login', {email, password})).status, 401);
@@ -149,4 +152,20 @@ test('친구에게 보낸 장면은 주소만으로 열리고, 카드에 이유�
   const r = await call('GET', `/m/${code}.png`), b = Buffer.from(await r.arrayBuffer()); assert.equal(r.headers.get('content-type'), 'image/png'); assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [800, 420]);
   for (const bad of ['', 'abc', code.slice(0, 30), 'A'.repeat(60)]) assert.equal(unpack(bad), null); assert.equal((await call('GET', '/m/abc.png')).status, 404); assert.equal((await call('GET', '/m/abc')).status, 200);
   assert.doesNotMatch(await (await call('GET', '/')).text(), /noindex/);
+});
+
+test('이메일 가입은 메일로 받은 코드가 맞아야 끝난다', withDb, async () => {
+  const email = `c${Date.now()}@test.dev`, body = {email, password: 'longenough'}, sign = extra => call('POST', '/api/auth/signup', {...body, ...extra}), users = async () => (await db.query('SELECT 1 FROM users WHERE email = $1', [email])).rowCount;
+  assert.equal((await sign({code: '123456'})).status, 400); assert.equal(await users(), 0); // 코드를 받은 적이 없다
+  assert.equal((await sign()).status, 200); const n = inbox.length, code = codeFor(email); assert.match(code, /^\d{6}$/); assert.equal((await db.query('SELECT code_hash FROM easymate_codes WHERE email = $1', [email])).rows[0].code_hash.includes(code), false);
+  assert.equal((await sign()).status, 429); assert.equal(inbox.length, n); // 1분 안에는 다시 보내지 않는다
+  const wrong = String((Number(code) + 1) % 1e6).padStart(6, '0'), other = `d${email}`;
+  assert.equal((await sign({email: other, code})).status, 400); // 다른 이메일의 코드는 쓸 수 없다
+  const tries = await Promise.all(Array.from({length: 8}, (_, i) => call('POST', '/api/auth/signup', {...body, code: wrong}, {'cf-connecting-ip': `try-${i}-${process.pid}`}))); assert.ok(tries.every(r => r.status >= 400));
+  assert.equal((await db.query('SELECT tries FROM easymate_codes WHERE email = $1', [email])).rows[0].tries <= 5, true); await db.query('UPDATE easymate_codes SET tries = 5 WHERE email = $1', [email]);
+  await assert.rejects(auth.signup({...body, code}), /여러 번 틀렸어요/); assert.equal(await users(), 0);
+  await db.query(`UPDATE easymate_codes SET tries = 0, expires_at = NOW() - INTERVAL '1 second', sent_at = NOW() - INTERVAL '2 minutes' WHERE email = $1`, [email]); await assert.rejects(auth.signup({...body, code}), /만료/);
+  assert.equal(await auth.signup(body), null); const next = codeFor(email), made = await auth.signup({...body, code: next.slice(0, 3) + ' ' + next.slice(3)}); assert.equal(made.email, email);
+  await assert.rejects(auth.signup({...body, code: next}), /만료/); await auth.remove(made.id);
+  await assert.rejects(auth.signup({...body, email: 'refused' + email}), /보내지 못했어요/); assert.equal((await db.query('SELECT 1 FROM easymate_codes WHERE email = $1', ['refused' + email])).rowCount, 0);
 });

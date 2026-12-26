@@ -1,10 +1,12 @@
 import http from 'node:http';
+import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {config} from './config.js';
 import {pool, prepare, status} from './db.js';
 import * as auth from './auth.js';
 import {coach} from './coach.js';
 import {allowed, speak, voiceReady} from './voice.js';
+import {mailReady} from './mail.js';
 import {buildCoach} from '../public/js/prompt.js';
 import {unpack} from '../public/js/share.js';
 import {card, SIZE} from './card.js';
@@ -67,10 +69,10 @@ const api = {
   'GET /api/health': async (req, res) => json(res, 200, {ok: true, db: await status()}),
   'GET /api/ready': async (req, res) => { const db = await status(); json(res, db === 'down' ? 503 : 200, {ok: db !== 'down', db}); },
   'GET /api/session': async (req, res, user, q, down) => json(res, 200, {
-    ...(down ? {degraded: true} : {}), user: auth.publicUser(user), accounts: Boolean(config.databaseUrl), googleClientId: config.databaseUrl ? config.googleClientId : '', coach: config.coachEnabled, voice: voiceReady(),
+    ...(down ? {degraded: true} : {}), user: auth.publicUser(user), accounts: Boolean(config.databaseUrl), googleClientId: config.databaseUrl ? config.googleClientId : '', mail: mailReady(), coach: config.coachEnabled, voice: voiceReady(),
     analytics: config.posthogKey ? {key: config.posthogKey, host: config.posthogHost} : null,
   }),
-  'POST /api/auth/signup': async (req, res) => enter(req, res, auth.signup, 'signup'),
+  'POST /api/auth/signup': async (req, res) => enter(req, res, b => auth.signup(b, mailLeft(req)), 'signup'),
   'POST /api/auth/login': (req, res) => enter(req, res, auth.login),
   'POST /api/auth/google': (req, res) => enter(req, res, b => auth.google(b)),
   'POST /api/auth/logout': async (req, res) => { if (config.databaseUrl) await auth.closeSession(req); json(res, 200, {ok: true}, {'set-cookie': auth.cookie('', req, true)}); },
@@ -109,13 +111,18 @@ const api = {
   },
 };
 function member(f) { return (req, res, user) => user ? f(req, res, user) : json(res, 401, {error: '로그인이 필요해요.'}); }
+// 남의 메일함에 코드를 계속 보내거나, 하루에 보낼 수 있는 메일을 한 사람이 다 쓰지 못하게 한다
+const mailLeft = req => async email => {
+  const why = await spend('mail', [['to:' + crypto.createHash('sha256').update('easymate' + email).digest('hex').slice(0, 20), 6, 'to'], ['at:' + place(req), config.signupsPerPlace * 2, 'place'], ['all', config.mailTotal, 'total']]);
+  if (why) throw new auth.AuthError(429, why === 'to' ? '이 이메일로는 오늘 코드를 더 보낼 수 없어요. 내일 다시 해 주세요.' : '오늘 보낼 수 있는 인증 메일을 모두 보냈어요. Google로 시작하거나 내일 다시 해 주세요.');
+};
 async function enter(req, res, how, kind) {
   if (!config.databaseUrl) return json(res, 503, {error: '회원 기능이 아직 연결되지 않았어요.'});
   if (!burst('auth' + address(req), 30)) return slow(res); // 교실에서는 여럿이 한 주소로 함께 로그인한다
   const body = await readBody(req, 8000);
   if (body.email && !burst('mail' + String(body.email).trim().toLowerCase().slice(0, 200), 8)) return slow(res); // 한 계정의 비밀번호를 계속 넣어 보는 것을 막는다
-  if (kind === 'signup' && await spend('signup', [[place(req), config.signupsPerPlace, 'place']])) return json(res, 429, {error: '이 인터넷에서 오늘 만들 수 있는 계정을 모두 만들었어요. 내일 다시 하거나 Google로 로그인해 주세요.'});
-  const user = await how(body);
+  if (kind === 'signup' && body.code !== undefined && await spend('signup', [[place(req), config.signupsPerPlace, 'place']])) return json(res, 429, {error: '이 인터넷에서 오늘 만들 수 있는 계정을 모두 만들었어요. 내일 다시 하거나 Google로 로그인해 주세요.'});
+  const user = await how(body); if (!user) return json(res, 200, {sent: true});
   json(res, 200, {user: auth.publicUser(user), ...(user.linked ? {linked: true} : {})}, {'set-cookie': auth.cookie(await auth.openSession(user), req)});
 }
 

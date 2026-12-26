@@ -18,7 +18,7 @@ export const pool = config.databaseUrl ? new pg.Pool({
 pool?.on('error', e => console.warn('PostgreSQL idle connection failed:', e.message));
 
 // users, sessions는 기존 사이트의 표와 같다. 이미 있으면 건드리지 않는다.
-// easymate_* 두 표만 새로 생긴다. 기존 표와 자료를 고치거나 지우는 문장은 없다.
+// easymate_* 세 표만 새로 생긴다. 기존 표와 자료를 고치거나 지우는 문장은 없다.
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY, email TEXT NOT NULL, password_hash TEXT NOT NULL DEFAULT '', display_name TEXT NOT NULL,
@@ -35,7 +35,10 @@ CREATE TABLE IF NOT EXISTS easymate_progress (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   data JSONB NOT NULL, rev INTEGER NOT NULL DEFAULT 1, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
 CREATE TABLE IF NOT EXISTS easymate_usage (
-  day DATE NOT NULL, bucket TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, bucket));`;
+  day DATE NOT NULL, bucket TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, bucket));
+CREATE TABLE IF NOT EXISTS easymate_codes (
+  email TEXT PRIMARY KEY, code_hash TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0,
+  sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), expires_at TIMESTAMPTZ NOT NULL);`;
 
 let ready;
 export function prepare() {
