@@ -25,7 +25,7 @@ const main = (t, f) => el('button', {type: 'button', className: 'main', textCont
 /* 아직 아무것도 하지 않은 사람. 이때는 질문 하나만 보여 준다 */
 export const fresh = () => !S.me.known && !S.plan && !S.games.length && !S.game && !S.chapter;
 
-/* 이미 쓰던 사람도 소개를 다시 볼 수 있는 자리(/hello). 여기서 시작을 눌러도 Elo와 플랜은 그대로 둔다 */
+/* 이미 쓰던 사람도 로고를 누르면 소개를 다시 볼 수 있다(/hello). 여기서 시작을 눌러도 Elo와 플랜은 그대로 둔다 */
 export const hello = app => welcome(app);
 
 let asking = false; // Elo를 고르는 두 번째 물음
@@ -131,6 +131,6 @@ export default app => {
       t ? main(t.did ? '이어서 하기' : '시작하기', () => start(app, t)) : main('다음 연습 짜기', () => { makePlan(); app.render(); scrollTo(0, 0); })));
   }
   page.append(el('section', {className: 'recent'}, el('div', {className: 'head'}, h(2, S.games.length ? '최근에 둔 대국' : '대국을 가져오면 더 잘 보여요'), act('가져오기', () => app.go('bring'), 'import', 'quiet')), S.games.length ? gameList(app, S.games.slice(0, 5)) : p('Chess.com이나 Lichess에서 둔 대국을 가져와, 이해 안 되는 수를 물어볼 수 있어요.', 'soft')));
-  page.append(el('div', {className: 'line'}, (S.notes.length > 0 || S.games.length > 5) && act('모든 기록 보기', () => app.go('notes'), 'notes', 'quiet'), (!focus || mine) && t && act('일곱 번의 연습 모두 보기', () => app.go('plan'), 'plan', 'quiet'), act('EasyMate 소개 보기', () => app.go('hello'), 'next', 'quiet')));
+  page.append(el('div', {className: 'line'}, (S.notes.length > 0 || S.games.length > 5) && act('모든 기록 보기', () => app.go('notes'), 'notes', 'quiet'), (!focus || mine) && t && act('일곱 번의 연습 모두 보기', () => app.go('plan'), 'plan', 'quiet')));
   return [hero, page].filter(Boolean);
 };
