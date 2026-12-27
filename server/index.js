@@ -30,6 +30,7 @@ const PAGES = {
   '/review': ['대국 되짚기 | EasyMate', '둔 대국을 한 수씩 다시 보며 중요한 순간을 다시 풀어요.'],
   '/basics': ['체스 기초 마무리 연습 | EasyMate', '룩 둘, 퀸, 룩 하나, 폰으로 이기는 법을 컴퓨터와 끝까지 두며 익혀요.'],
   '/bring': ['내 대국 가져오기 | EasyMate', 'Chess.com이나 Lichess에서 둔 대국을 가져와, 이해되지 않는 수를 코치와 이야기해요.'],
+  '/hello': ['EasyMate 소개 | EasyMate', '엔진은 답을 알려 줘요. EasyMate는 내가 둔 이유를 듣고, 그 수가 왜 좋은지 눈높이에 맞춰 설명해 줘요.'],
   '/about': ['팀과 활동 소개 | EasyMate', 'EasyMate를 만드는 고등학생 팀과 지금까지 해 온 활동을 소개해요.'],
   '/account': ['내 계정 | EasyMate', '로그인하면 기록과 연습을 다른 기기에서도 이어 할 수 있어요.'],
 };

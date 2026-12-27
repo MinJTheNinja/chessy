@@ -13,15 +13,15 @@ const FILES = {
   review: () => import('./views/review.js'), basics: () => import('./views/basics.js'), bring: () => import('./views/bring.js'), trip: () => import('./views/trip.js'), archive: () => import('./views/archive.js'), dare: () => import('./views/dare.js'),
 };
 // 화면 이름: [파일, 내보낸 이름]. PAGES는 글로 된 화면, STAGES는 판이 있는 화면
-const PAGES = {home: ['home'], plan: ['plan'], learn: ['learn', 'learn'], notes: ['notes', 'notes'], about: ['about'], account: ['account'], bring: ['bring'], archive: ['archive', 'archive']};
+const PAGES = {home: ['home'], hello: ['home', 'hello'], plan: ['plan'], learn: ['learn', 'learn'], notes: ['notes', 'notes'], about: ['about'], account: ['account'], bring: ['bring'], archive: ['archive', 'archive']};
 const STAGES = {play: ['play'], puzzle: ['puzzle'], trip: ['trip', 'trip'], opera: ['archive', 'opera'], replay: ['archive', 'replay'], moment: ['notes', 'moment'], review: ['review'], basics: ['basics'], dare: ['dare']};
 const VIEWS = {...PAGES, ...STAGES}, code = {}, coming = {};
 const pull = file => coming[file] ??= FILES[file]().then(m => { code[file] = m; }).catch(e => { delete coming[file]; throw e; });
 
 // 자리는 넷. 첫 자리가 내 기록이고, 나머지 화면은 모두 이 넷 가운데 하나에 딸려 있다
-const MENU = [['home', '내 체스', 'notes'], ['play', '대국', 'play'], ['learn', '연습', 'puzzle'], ['archive', '명경기', 'book']], PARENT = {plan: 'home', puzzle: 'learn', trip: 'learn', opera: 'archive', replay: 'archive', basics: 'learn', notes: 'home', moment: 'home', review: 'home', bring: 'home'};
+const MENU = [['home', '내 체스', 'notes'], ['play', '대국', 'play'], ['learn', '연습', 'puzzle'], ['archive', '명경기', 'book']], PARENT = {plan: 'home', puzzle: 'learn', trip: 'learn', opera: 'archive', replay: 'archive', basics: 'learn', notes: 'home', moment: 'home', review: 'home', bring: 'home', hello: 'home'};
 const BACK = {...PARENT, play: 'home', account: 'home', about: 'account'}; // 왼쪽 위 화살표가 가는 곳
-const TITLE = {home: 'EasyMate(이지메이트) | 두는 이유까지 배우는 체스', play: '대국', puzzle: '퍼즐', learn: '연습', trip: '한칸이와 규칙 배우기', opera: '오페라 게임', archive: '명경기 자료실', replay: '명경기 따라 두기', plan: '일곱 번의 연습', notes: '모든 기록', moment: '다시 보기', dare: '너라면 뭐 둘래?', review: '대국 되짚기', basics: '기초 마무리', bring: '내 대국 가져오기', about: '팀과 활동', account: '내 계정'};
+const TITLE = {home: 'EasyMate(이지메이트) | 두는 이유까지 배우는 체스', play: '대국', puzzle: '퍼즐', learn: '연습', trip: '한칸이와 규칙 배우기', opera: '오페라 게임', archive: '명경기 자료실', replay: '명경기 따라 두기', plan: '일곱 번의 연습', notes: '모든 기록', moment: '다시 보기', dare: '너라면 뭐 둘래?', review: '대국 되짚기', basics: '기초 마무리', bring: '내 대국 가져오기', about: '팀과 활동', hello: 'EasyMate 소개', account: '내 계정'};
 const main = document.querySelector('#main'), top = document.querySelector('#top'), foot = document.querySelector('#foot');
 const MARK = '<svg viewBox="0 0 40 44" aria-hidden="true"><circle cx="20" cy="11" r="9.5" fill="currentColor"/><path d="M12 25h16q1 9 8 13v5H4v-5q7-4 8-13z" fill="currentColor"/><path d="M9 20.5h22v6H9zM23 25h7v11h-7z" fill="var(--mark)"/></svg>';
 
@@ -68,7 +68,7 @@ const app = {
       else { const nodes = code[file][name](app); if (app.view === v) main.replaceChildren(...nodes); }
     } finally { drawing = false; }
     if (app.view !== v) return; // 그리는 동안 다른 화면으로 넘어갔다
-    document.title = v === 'home' ? TITLE.home : `${TITLE[v]} | EasyMate`; app.header(); foot.hidden = !['about', 'account'].includes(v) && !document.body.classList.contains('fresh'); toBoard.hidden = !staged;
+    document.title = v === 'home' ? TITLE.home : `${TITLE[v]} | EasyMate`; app.header(); foot.hidden = !['about', 'account', 'hello'].includes(v) && !document.body.classList.contains('fresh'); toBoard.hidden = !staged;
     if (!first && (landing || (had && !main.contains(document.activeElement)))) app.land(); landing = false;
   },
   /* 화면이 바뀌면 초점을 새 화면의 제목에 둔다. 스크린 리더가 제목을 읽고, 다음 Tab이 그 화면에서 이어진다 */
@@ -116,7 +116,7 @@ const back = el('a', {className: 'tool back', hidden: true}, icon('prev')), call
 const name = () => { called.textContent = document.body.classList.contains('focus') ? app.talk.head.querySelector('h1')?.textContent || TITLE[app.view] : ''; };
 new MutationObserver(name).observe(app.talk.head, {childList: true, subtree: true, characterData: true});
 top.append(back, called, brand, el('nav', {aria: {label: '주 메뉴'}}, links.slice(0, -1).map(([, a]) => a)), el('div', {className: 'side'}, snd, me));
-foot.append(el('div', {}, nav('about', '팀과 활동'), el('a', {href: 'mailto:easymate.team@gmail.com', textContent: 'easymate.team@gmail.com'}), el('a', {href: 'https://www.instagram.com/easymate.official', target: '_blank', rel: 'noopener', textContent: '인스타그램'}), el('a', {href: '/vendor/README.txt', textContent: '오픈 소스 라이선스'})), p('체스 엔진 Stockfish(GPLv3), 퍼즐 Lichess 공개 데이터베이스(CC0).'));
+foot.append(el('div', {}, nav('hello', 'EasyMate 소개'), nav('about', '팀과 활동'), el('a', {href: 'mailto:easymate.team@gmail.com', textContent: 'easymate.team@gmail.com'}), el('a', {href: 'https://www.instagram.com/easymate.official', target: '_blank', rel: 'noopener', textContent: '인스타그램'}), el('a', {href: '/vendor/README.txt', textContent: '오픈 소스 라이선스'})), p('체스 엔진 Stockfish(GPLv3), 퍼즐 Lichess 공개 데이터베이스(CC0).'));
 foot.hidden = true;
 
 /* 건너뛰기 링크. 주소를 바꾸지 않고 초점만 옮긴다 */
