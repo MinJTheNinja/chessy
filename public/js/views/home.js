@@ -12,6 +12,8 @@ import {at} from '../story.js';
 import {TRIP, LAST} from '../course.js';
 import {face} from '../talk.js';
 import {drill} from '../endings.js';
+import {host} from '../voice.js';
+import {grab} from '../grab.js';
 import {start} from './plan.js';
 import {gameList} from './notes.js';
 
@@ -97,8 +99,17 @@ function spotlight(app, {due, list}, task) {
 function lead(app, t) {
   const [fen, what] = LOOK[t.k](t), trip = t.k === 'trip';
   const look = trip ? el('div', {className: 'spot-board waits'}, el('p', {className: 'bubble', textContent: S.chapter ? '기다리고 있었어요! 이어서 걸어요.' : '안녕하세요! 저랑 이야기하면서 배워요.'}), img('coach0')) : el('div', {className: 'spot-board'}, mini(whole(fen)));
-  return el('section', {className: 'spot'}, el('div', {className: 'spot-row'}, look, el('div', {className: 'spot-side'}, el('div', {className: 'spot-in'}, el('p', {className: 'spot-top', textContent: `${NTH[today()]} 번째 연습`}), h(1, taskText(t)), p(what), main(t.did ? '이어서 하기' : '시작하기', () => start(app, t)), !trip && act('둔 대국 가져와 이야기하기', () => app.go('bring'), 'import', 'quiet')))));
+  return el('section', {className: 'spot'}, el('div', {className: 'spot-row'}, look, el('div', {className: 'spot-side'}, el('div', {className: 'spot-in'}, el('p', {className: 'spot-top', textContent: `${NTH[today()]} 번째 연습`}), h(1, taskText(t)), p(what), main(t.did ? '이어서 하기' : '시작하기', () => start(app, t))))));
 }
+
+/* 아직 둔 판이 없는 사람에게는 다른 곳에서 둔 대국을 불러오는 것이 첫 자리에 온다. 미리보기에는 서버가 없어서 단추만 둔다 */
+const FREE = '공개된 기보만 읽어요. 비밀번호는 필요 없어요.';
+const fetcher = app => host.server ? main('내 대국 가져오기', () => app.go('bring')) : grab(app);
+function ask(app) {
+  return el('section', {className: 'spot asks'}, el('div', {className: 'spot-row'}, el('div', {className: 'spot-board'}, mini(TRAP, ['f3e5'], ['e5']), bubble('나', 'e5 폰이 공짜인데 왜 안 잡아요?', 'by-me')),
+    el('div', {className: 'spot-side'}, el('div', {className: 'spot-in'}, h(1, '내가 둔 대국에서 이해\u00a0안\u00a0되는 수를 물어보세요'), p('Chess.com이나 Lichess에서 둔 판을 불러와 한칸이와 이야기해요.'), fetcher(app), p(FREE, 'free')))));
+}
+const strip = app => el('section', {className: 'bring-in'}, el('div', {}, h(2, '다른 곳에서 둔 대국도 물어보세요'), p(FREE, 'soft')), fetcher(app));
 
 /* 한눈에 보는 숫자 셋: 내 Elo, 자주 놓치는 것, 이해한 장면 */
 function glance(app) {
@@ -121,16 +132,18 @@ export default app => {
   if (!S.plan && app.known !== 'wait') makePlan();
   const t = S.plan && nextTask(), V = scenes(), focus = t?.k !== 'trip' && V.list.length > 0, {title, text} = insight();
   const mine = focus && t?.k === 'mine' && V.due > 0; // 다음 연습이 바로 이 장면들이면 따로 한 번 더 적지 않는다
-  const hero = focus ? spotlight(app, V, mine && t) : t ? lead(app, t) : null;
+  const first = t && t.k !== 'trip' && !focus && !S.games.length && !today() && !t.did; // 규칙은 알지만 아직 아무 판도 없다
+  const hero = first ? ask(app) : focus ? spotlight(app, V, mine && t) : t ? lead(app, t) : null;
   if (playing) page.append(act('두던 판 이어서 두기', () => app.go('play'), 'play'));
+  const asked = !first && t?.k !== 'trip' && !S.games.some(g => g.from); if (asked) page.append(strip(app));
   if (S.notes.length || S.games.length) add(page, h(2, title), text && p(text, 'soft'));
   page.append(glance(app));
-  if (S.plan && (focus || !t) && !mine) { // 다음 연습 한 줄
+  if (S.plan && (first || focus || !t) && !mine) { // 다음 연습 한 줄
     const D = S.plan.days, i = today();
-    page.append(el('section', {className: 'after'}, el('div', {}, h(2, t ? '이어서 할 연습' : '일곱 번의 연습을 모두 마쳤어요'), t && p(taskText(t)), el('button', {type: 'button', className: 'steps', onclick: () => app.go('plan'), aria: {label: t ? `일곱 번 중 ${i + 1}번째. 모두 보기` : '연습 모두 보기'}}, D.map((d, j) => el('i', {className: doneDay(d) ? 'did' : j === i ? 'now' : ''})))),
+    page.append(el('section', {className: 'after'}, el('div', {}, h(2, first ? '연습부터 해도 좋아요' : t ? '이어서 할 연습' : '일곱 번의 연습을 모두 마쳤어요'), t && p(taskText(t)), el('button', {type: 'button', className: 'steps', onclick: () => app.go('plan'), aria: {label: t ? `일곱 번 중 ${i + 1}번째. 모두 보기` : '연습 모두 보기'}}, D.map((d, j) => el('i', {className: doneDay(d) ? 'did' : j === i ? 'now' : ''})))),
       t ? main(t.did ? '이어서 하기' : '시작하기', () => start(app, t)) : main('다음 연습 짜기', () => { makePlan(); app.render(); scrollTo(0, 0); })));
   }
-  page.append(el('section', {className: 'recent'}, el('div', {className: 'head'}, h(2, S.games.length ? '최근에 둔 대국' : '대국을 가져오면 더 잘 보여요'), act('가져오기', () => app.go('bring'), 'import', 'quiet')), S.games.length ? gameList(app, S.games.slice(0, 5)) : p('Chess.com이나 Lichess에서 둔 대국을 가져와, 이해 안 되는 수를 물어볼 수 있어요.', 'soft')));
-  page.append(el('div', {className: 'line'}, (S.notes.length > 0 || S.games.length > 5) && act('모든 기록 보기', () => app.go('notes'), 'notes', 'quiet'), (!focus || mine) && t && act('일곱 번의 연습 모두 보기', () => app.go('plan'), 'plan', 'quiet')));
+  if (S.games.length || t?.k === 'trip') page.append(el('section', {className: 'recent'}, el('div', {className: 'head'}, h(2, S.games.length ? '최근에 둔 대국' : '대국을 가져오면 더 잘 보여요'), !asked && act('대국 가져오기', () => app.go('bring'), 'import', 'quiet')), S.games.length ? gameList(app, S.games.slice(0, 5)) : p('Chess.com이나 Lichess에서 둔 대국을 가져와, 이해 안 되는 수를 물어볼 수 있어요.', 'soft')));
+  page.append(el('div', {className: 'line'}, (S.notes.length > 0 || S.games.length > 5) && act('모든 기록 보기', () => app.go('notes'), 'notes', 'quiet'), !first && (!focus || mine) && t && act('일곱 번의 연습 모두 보기', () => app.go('plan'), 'plan', 'quiet')));
   return [hero, page].filter(Boolean);
 };

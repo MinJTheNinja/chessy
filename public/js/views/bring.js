@@ -7,6 +7,7 @@ import {analyse, facts, warm} from '../engine.js';
 import {uci} from '../tactics.js';
 import {host} from '../voice.js';
 import {PGN} from '../story.js';
+import {want, idBox, siteBox} from '../grab.js';
 import {askElo} from './home.js';
 
 /* 가져온 대국 분석: 모든 국면을 가볍게 한 번 보고, 크게 흔들린 수만 깊게 본다 */
@@ -27,7 +28,7 @@ function game({pgn, me, elo, foe, at, from}) {
   return {id: 'g' + mv.reduce((s, u) => (s * 31 + [...u].reduce((x, y) => x * 7 + y.charCodeAt(0), 0)) >>> 0, 7).toString(36), t: at || day || Date.now(), elo: foe || +head(c, other) || 0, my: elo || +head(c, mine) || 0, me, mv, from, score: end === '1/2-1/2' ? .5 : (end === '1-0') === (me === 'w') ? 1 : 0};
 }
 
-let site = 'chesscom', pasted = 'w', list = []; // 가져온 목록은 되짚고 돌아와도 그대로 있다
+let pasted = 'w', list = []; // 가져온 목록은 되짚고 돌아와도 그대로 있다
 export default app => {
   warm(); const alive = app.alive(), says = p('', 'small'), shelf = el('div'); says.ariaLive = 'polite'; let busy = false;
   const talkAbout = g => {
@@ -46,9 +47,10 @@ export default app => {
     shelf.replaceChildren(h(2, '어느 판을 이야기할까요?', 'gap'), el('ul', {className: 'games'}, list.map(g => el('li', {}, el('button', {type: 'button', onclick: () => talkAbout(g)}, el('b', {textContent: won[g.score] || '비김'}), el('span', {textContent: `${g.elo ? `Elo ${g.elo} ` : ''}상대, ${g.mv.length + 1 >> 1}수`}), el('time', {textContent: new Date(g.t).toLocaleDateString('ko-KR', {month: 'long', day: 'numeric'})}), icon('next'))))),
       list.length > 1 && act('최근 대국을 모두 읽고 약점 찾기', readAll, 'puzzle', 'quiet') || '');
   };
-  const user = el('input', {id: 'chess-id', className: 'blank', placeholder: '아이디', autocomplete: 'off', spellcheck: false, maxLength: 30, aria: {label: '체스 사이트 아이디'}});
+  const user = idBox();
   const load = async e => {
-    e.preventDefault(); if (busy) return; if (!user.value.trim()) return user.focus(); busy = true; says.textContent = '최근 대국을 받아 오고 있어요.';
+    e?.preventDefault(); if (busy) return; if (!user.value.trim()) return user.focus(); busy = true; says.textContent = '최근 대국을 받아 오고 있어요.';
+    const site = want.site;
     try {
       const r = await fetch(`/api/import?site=${site}&user=${encodeURIComponent(user.value.trim())}`), d = await r.json(); if (!alive()) return;
       if (!r.ok) says.textContent = d.error; else { list = d.games.map(x => game({...x, from: site})).filter(Boolean); says.textContent = list.length ? '' : '읽을 수 있는 대국이 없었어요.'; show(); shelf.querySelector('button')?.focus({preventScroll: true}); }
@@ -60,8 +62,8 @@ export default app => {
   const sample = () => { const c = new Chess(); app.go('review', {id: 'sample', sample: true, t: Date.now(), elo: 0, me: 'b', score: 0, mv: PGN.map(s => uci(c.move(s)))}); };
   const far = Boolean(host.server); // 미리보기에는 서버가 없어서 아이디로 받아 올 수 없다
   const paste = el('details', {open: far}, el('summary', {textContent: '기보(PGN)를 직접 붙여 넣기'}), ta, el('p', {className: 'sentence'}, '나는 ', choice('내 기물', [['w', '흰 기물'], ['b', '검은 기물']], pasted, v => pasted = v), '이었어요. ', act('이야기하기', read, 'next', 'inline')));
-  show();
+  show(); if (want.now) { want.now = false; if (!far) { list = []; shelf.replaceChildren(); queueMicrotask(load); } }
   return [el('div', {className: 'wide notes'}, h(1, '둔 대국을 가져와 이야기해요'), p('엔진이 좋다는 수가 왜 좋은지 모르겠던 판이 있나요? 그 판을 열고, 궁금한 수만 골라 물어보세요.'),
-    el('section', {className: 'import'}, far ? p('미리보기에서는 아이디로 불러올 수 없어요. 기보를 붙여 넣거나 예시 대국으로 해 보세요.', 'small') : el('form', {className: 'sentence', onsubmit: load}, choice('체스 사이트', [['chesscom', 'Chess.com'], ['lichess', 'Lichess']], site, v => site = v), ' ', user, '님의 최근 대국을 ', el('button', {className: 'act inline'}, icon('import'), '불러올게요')), !far && p('공개된 기보만 읽어요. 비밀번호는 필요 없어요.', 'small'), says, shelf, paste),
+    el('section', {className: 'import'}, far ? p('미리보기에서는 아이디로 불러올 수 없어요. 기보를 붙여 넣거나 예시 대국으로 해 보세요.', 'small') : el('form', {className: 'sentence', onsubmit: load}, siteBox(), ' ', user, '님의 최근 대국을 ', el('button', {className: 'act inline'}, icon('import'), '불러올게요')), !far && p('공개된 기보만 읽어요. 비밀번호는 필요 없어요.', 'small'), says, shelf, paste),
     el('div', {className: 'rest'}, act('예시 대국으로 해 보기', sample, 'play', 'quiet'), !S.me.known && act('대국 없이 Elo만 고르고 시작하기', () => askElo(app), 'next', 'quiet')))];
 };
