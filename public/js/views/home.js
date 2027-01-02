@@ -143,7 +143,7 @@ export default app => {
   // 계정에 이미 있는 플랜을 덮지 않게, 로그인 확인이 끝난 뒤에 짠다
   if (!S.plan && app.known !== 'wait') makePlan();
   const t = S.plan && nextTask(), V = scenes(), focus = t?.k !== 'trip' && V.list.length > 0, {title, text} = insight();
-  const H = t?.k !== 'trip' && habit(), own = H && {due: 0, list: H.scenes.filter(n => n.u !== n.best).slice(0, 6)}, led = own?.list.length > 0;
+  const H = t?.k === 'trip' ? null : habit(), own = H && {due: 0, list: H.scenes.filter(n => n.u !== n.best).slice(0, 6)}, led = own?.list.length > 0;
   const mine = !led && focus && t?.k === 'mine' && V.due > 0; // 다음 연습이 바로 이 장면들이면 따로 한 번 더 적지 않는다
   const first = t && t.k !== 'trip' && !focus && !S.games.length && !today() && !t.did; // 규칙은 알지만 아직 아무 판도 없다
   const hero = first ? ask(app) : led ? spotlight(app, own, null, H) : focus ? spotlight(app, V, mine && t) : t ? lead(app, t) : null;

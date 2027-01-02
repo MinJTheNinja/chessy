@@ -22,6 +22,7 @@ export default {
   "EasyMate 소개": "About EasyMate",
   "내 계정": "My account",
   "화면을 불러오지 못했어요": "This page didn't load",
+  "저희 쪽 문제예요. 다시 불러와도 그대로면 위의 메뉴에서 다른 화면을 열어 주세요. 지금까지의 기록은 그대로 있어요.": "This one's on us. If reloading doesn't help, open another page from the menu above. Everything you've recorded so far is still here.",
   "인터넷 연결을 확인하고 다시 불러와 주세요. 지금까지의 기록은 그대로 있어요.": "Check your internet connection and reload. Everything you've recorded so far is still here.",
   "다시 불러오기": "Reload",
   "소리 끄기": "Turn sound off",

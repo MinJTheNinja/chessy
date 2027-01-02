@@ -67,6 +67,8 @@ const app = {
     try {
       if (staged) { if (app.node.parentNode !== main) main.replaceChildren(app.node); code[file][name](app, app.arg); if (!KEPT.includes(v)) app.arg = null; }
       else { const nodes = code[file][name](app); if (app.view === v) main.replaceChildren(...nodes); }
+    } catch (e) { // 화면 하나가 잘못돼도 빈 화면으로 두지 않는다
+      console.error(e); if (app.view === v) { document.title = TITLE[v]; app.broken(true); } return;
     } finally { drawing = false; }
     if (app.view !== v) return; // 그리는 동안 다른 화면으로 넘어갔다
     document.title = v === 'home' ? TITLE.home : `${TITLE[v]} | EasyMate`; app.header(); foot.hidden = !['about', 'account', 'hello'].includes(v) && !document.body.classList.contains('fresh'); toBoard.hidden = !staged;
@@ -78,7 +80,7 @@ const app = {
     const to = main.querySelector('h1') || main; if (to !== main) { to.tabIndex = -1; to.style.outline = 'none'; }
     to.focus({preventScroll: true});
   },
-  broken() { landing = false; main.replaceChildren(el('div', {className: 'narrow'}, h(1, ko`화면을 불러오지 못했어요`), p(ko`인터넷 연결을 확인하고 다시 불러와 주세요. 지금까지의 기록은 그대로 있어요.`), act(ko`다시 불러오기`, () => location.reload(), 'redo'))); app.header(); },
+  broken(ours) { landing = false; main.replaceChildren(el('div', {className: 'narrow'}, h(1, ko`화면을 불러오지 못했어요`), p(ours ? ko`저희 쪽 문제예요. 다시 불러와도 그대로면 위의 메뉴에서 다른 화면을 열어 주세요. 지금까지의 기록은 그대로 있어요.` : ko`인터넷 연결을 확인하고 다시 불러와 주세요. 지금까지의 기록은 그대로 있어요.`), act(ko`다시 불러오기`, () => location.reload(), 'redo'))); app.header(); },
   header() {
     const v = app.view, at = PARENT[v] || v, staged = Boolean(STAGES[v]), sub = v === 'learn' && app.arg, sound = S.sound ? ko`소리 끄기` : ko`소리 켜기`, who = app.user ? ko`내 계정, ${app.user.name}` : ko`로그인`;
     document.body.classList.toggle('focus', staged && !app.node.classList.contains('setting')); document.body.classList.toggle('fresh', v === 'home' && Boolean(code.home?.fresh()));
@@ -103,7 +105,7 @@ const app = {
       if (my !== asked) return; app.known = 'fail'; if (again < 4) retry = setTimeout(() => app.hello(again + 1), [4, 10, 30, 60][again] * 1000);
     }
     const changed = before !== notes();
-    if (app.view === 'account' ? was !== app.user?.email || knew !== app.known  : (app.view === 'home' && !S.plan && S.me.known) || changed && ((app.view === 'home' && !S.plan) || PAGES[app.view] || (app.view === 'review' && !app.arg))) app.render();
+    if (app.view === 'account' ? was !== app.user?.email || knew !== app.known  : (app.view === 'home' && !S.plan && !code.home?.fresh()) || changed && ((app.view === 'home' && !S.plan) || PAGES[app.view] || (app.view === 'review' && !app.arg))) app.render();
   },
 };
 let asked = 0, retry, counted = false;
