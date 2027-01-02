@@ -39,18 +39,24 @@ async function add(bucket) {
     return r.rows[0].n;
   } catch (e) { console.warn('usage counted in memory:', e.message); return remember(bucket); }
 }
-// caps: [[이름, 한도, 넘었을 때의 까닭], ...]. 앞에서 걸리면 뒤는 세지 않는다
-export async function spend(kind, caps) {
-  for (const [bucket, limit, why] of caps) if (await add(`${kind}:${bucket}`) > limit) return why;
+// caps: [[이름, 한도, 넘었을 때의 까닭], ...]. 앞에서 걸리면 뒤는 세지 않는다. left는 첫 한도가 몇 번 남았는지 받는다
+export async function spend(kind, caps, left) {
+  for (const [i, [bucket, limit, why]] of caps.entries()) { const n = await add(`${kind}:${bucket}`); if (n > limit) return why; if (!i) left?.(limit - n); }
   return null;
+}
+/* 답을 한 글자도 받지 못했으면 그 사람의 몫은 돌려준다 */
+export async function giveBack(kind, bucket) {
+  const b = `${kind}:${bucket}`, k = new Date().toISOString().slice(0, 10) + b; if (memory.get(k)) memory.set(k, memory.get(k) - 1);
+  else if (pool) await query('UPDATE easymate_usage SET n = GREATEST(n - 1, 0) WHERE day = CURRENT_DATE AND bucket = $1', [b]).catch(() => {});
 }
 /* 코치 한 번의 몫. 가입에 이메일 확인이 없어서, 갓 만든 비밀번호 계정과 손님은
    한 사람, 한 주소, 전체의 일부로 나누어 막는다. 누가 계정을 많이 만들어도 기존 회원의 코치는 멈추지 않는다 */
 const DAY = 864e5;
 export const isNew = user => !user.google_sub && user.auth_provider !== 'google' && Date.now() - new Date(user.created_at) < DAY;
-export function coachCaps(req, user) {
+export function coachCaps(req, user, plus) {
   const who = actor(req, user), all = ['all', config.coachTotal, 'total'];
+  if (plus) return [[who, config.coachPerPlus, 'plus'], ['plus', config.plusTotal, 'total']];
   if (user && !isNew(user)) return [[who, config.coachPerUser, 'actor'], all];
-  return [[who, user ? config.coachPerNew : config.coachPerGuest, 'actor'], ['at:' + place(req), config.coachPerPlace, 'place'], ['new', Math.floor(config.coachTotal * .7), 'total'], all];
+  return [[who, user ? config.coachPerUser : config.coachPerGuest, 'actor'], ['at:' + place(req), config.coachPerPlace, 'place'], ['new', Math.floor(config.coachTotal * .7), 'total'], all];
 }
 export async function sweep() { if (pool) { await query(`DELETE FROM easymate_usage WHERE day < CURRENT_DATE - 7`); await query('DELETE FROM easymate_codes WHERE expires_at < NOW()'); await query('DELETE FROM sessions WHERE expires_at <= NOW()'); } }

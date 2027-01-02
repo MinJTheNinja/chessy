@@ -1,6 +1,7 @@
 // 듣기, 말하기, 소리. host는 시안 화면처럼 마이크를 다른 방식으로 쓰는 곳에서 바꿔 끼운다.
 import {S, save} from './state.js';
 import {ko, lang, locale} from './lang.js';
+import {send} from './analytics.js';
 export const host = {ear: null, speak: null, hush: null, ask: null};
 export const caps = {voice: false, coach: false};
 
@@ -47,8 +48,9 @@ export function listen(on) {
 /* 코치에게 묻기. 답이 오는 대로 onText에 전체 글을 넘긴다.
    첫 글자나 다음 글자가 오래 오지 않거나 연결이 끊기면 그만두고, 그때까지 받은 글을 오류의 part에 담는다 */
 const FIRST = {talk: 15_000}, SLOW_FIRST = 30_000, GAP = 12_000;
-export async function askCoach(body, onText, signal) {
+export async function askCoach(body, onText, signal, onEnd) {
   if (host.ask) return host.ask(body, onText);
+  const from = Date.now(), tell = more => send('coach_reply', {kind: body.kind, scene: body.scene, seconds: Math.round((Date.now() - from) / 1000), ...more});
   const stop = new AbortController(), quit = () => stop.abort(); let all = '', timer, late = false;
   const wait = ms => { clearTimeout(timer); timer = setTimeout(() => { late = true; stop.abort(); }, ms); };
   const fail = (why, say) => Object.assign(new Error(why), {say, part: all, cut: Boolean(all)});
@@ -63,12 +65,14 @@ export async function askCoach(body, onText, signal) {
       for (const l of L) {
         if (!l) continue; const o = JSON.parse(l);
         if (o.t) { wait(GAP); onText(all += o.t); }
-        if (o.done) return all;
+        if (o.wait) { wait(FIRST.talk); onText(all); } // 서버가 틀린 문장을 빼고 이어서 묻는 중
+        if (o.done) { tell({ok: true, fixed: o.fixed || 0, ...(o.off ? {off: true} : {})}); onEnd?.(o); return all; }
         if (o.error) throw fail(o.error, o.error === 'busy' ? ko`코치에게 질문이 몰리고 있어요. 조금 뒤에 다시 물어봐 주세요.` : '');
       }
       if (done) throw fail('cut', all ? ko`여기서 연결이 끊겼어요.` : '');
     }
   } catch (e) {
+    if (!signal?.aborted || late) tell({ok: false, why: late ? 'late' : e.part !== undefined ? e.message : 'cut'});
     if (late) throw fail('late', all ? ko`여기서 연결이 끊겼어요.` : ko`코치의 답이 늦어지고 있어요.`);
     if (e.part !== undefined || signal?.aborted) throw e; // 이미 정리한 오류이거나 화면이 그만둔 것
     throw fail('cut', all ? ko`여기서 연결이 끊겼어요.` : navigator.onLine === false ? ko`인터넷에 연결되지 않았어요.` : '');

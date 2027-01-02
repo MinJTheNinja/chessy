@@ -29,24 +29,24 @@ function game({pgn, me, elo, foe, at, from}) {
   return {id: 'g' + mv.reduce((s, u) => (s * 31 + [...u].reduce((x, y) => x * 7 + y.charCodeAt(0), 0)) >>> 0, 7).toString(36), t: at || day || Date.now(), elo: foe || +head(c, other) || 0, my: elo || +head(c, mine) || 0, me, mv, from, score: end === '1/2-1/2' ? .5 : (end === '1-0') === (me === 'w') ? 1 : 0};
 }
 
+const READ = 10; // 습관은 열 판을 보고 말한다
 let pasted = 'w', list = []; // 가져온 목록은 되짚고 돌아와도 그대로 있다
 export default app => {
   warm(); const alive = app.alive(), says = p('', 'small'), shelf = el('div'); says.ariaLive = 'polite'; let busy = false;
+  const keep = g => { let kept = S.games.find(x => x.id === g.id); if (!kept) { const {my, ...rest} = g; kept = rest; S.games.push(kept); S.games.sort((a, b) => b.t - a.t); if (!S.games.slice(0, 60).includes(kept)) S.games.splice(59, 0, S.games.splice(S.games.indexOf(kept), 1)[0]); save(); } return kept; };
   const talkAbout = g => {
     if (!S.me.known) setElo(g.my || 1000);
-    let kept = S.games.find(x => x.id === g.id); if (!kept) { const {my, ...rest} = g; kept = rest; S.games.push(kept); S.games.sort((a, b) => b.t - a.t); if (!S.games.slice(0, 60).includes(kept)) S.games.splice(59, 0, S.games.splice(S.games.indexOf(kept), 1)[0]); save(); }
-    app.go('review', kept);
+    app.go('review', keep(g));
   };
   const readAll = async () => {
-    if (busy) return; busy = true; let n = 0; const L = list.slice(0, 5);
-    try { for (const [i, g] of L.entries()) { const c = new Chess(); n += await study(g.mv.slice(0, 120).map(u => c.move({from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4]})), g.me, alive, x => { says.textContent = ko`${L.length}판 중 ${i + 1}번째 대국을 읽고 있어요. ${Math.round(x * 100)}%`; }, g.id); if (!alive()) return; } }
+    if (busy) return; busy = true; let n = 0; const L = list.slice(0, READ);
+    try { for (const [i, g] of L.entries()) { const c = new Chess(); n += await study(g.mv.slice(0, 120).map(u => c.move({from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4]})), g.me, alive, x => { says.textContent = ko`${L.length}판 중 ${i + 1}번째 대국을 읽고 있어요. ${Math.round(x * 100)}%`; }, g.id); if (!alive()) return; keep(g).read = true; save(); } }
     catch { if (alive()) says.textContent = ko`체스 엔진을 불러오지 못했어요. 새로고침해 주세요.`; busy = false; return; }
     if (!S.me.known) setElo(L[0].my || 1000); app.go('home'); app.flash(n ? ko`놓친 장면 ${n}개를 기록에 적었어요.` : ko`크게 놓친 수를 찾지 못했어요.`);
   };
   const show = () => {
     if (!list.length) return shelf.replaceChildren(); const won = {1: ko`이김`, 0: ko`짐`};
-    shelf.replaceChildren(h(2, ko`어느 판을 이야기할까요?`, 'gap'), el('ul', {className: 'games'}, list.map(g => el('li', {}, el('button', {type: 'button', onclick: () => talkAbout(g)}, el('b', {textContent: won[g.score] || ko`비김`}), el('span', {textContent: cap(ko`${g.elo ? `Elo ${g.elo} ` : ''}상대, ${g.mv.length + 1 >> 1}수`)}), el('time', {textContent: new Date(g.t).toLocaleDateString(locale(), {month: 'long', day: 'numeric'})}), icon('next'))))),
-      list.length > 1 && act(ko`최근 대국을 모두 읽고 약점 찾기`, readAll, 'puzzle', 'quiet') || '');
+    shelf.replaceChildren(list.length > 1 ? el('div', {className: 'read-all'}, h(2, ko`내 생각 습관부터 볼까요?`), p(ko`최근 ${Math.min(READ, list.length)}판을 읽고, 어떤 습관이 몇 판에서 나왔는지 세어 봐요. 1분에서 2분쯤 걸려요.`), el('button', {type: 'button', className: 'main', textContent: ko`습관 찾기`, onclick: readAll})) : '', h(2, ko`어느 판을 이야기할까요?`, 'gap'), el('ul', {className: 'games'}, list.map(g => el('li', {}, el('button', {type: 'button', onclick: () => talkAbout(g)}, el('b', {textContent: won[g.score] || ko`비김`}), el('span', {textContent: cap(ko`${g.elo ? `Elo ${g.elo} ` : ''}상대, ${g.mv.length + 1 >> 1}수`)}), el('time', {textContent: new Date(g.t).toLocaleDateString(locale(), {month: 'long', day: 'numeric'})}), icon('next'))))));
   };
   const user = idBox();
   const load = async e => {

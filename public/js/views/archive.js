@@ -42,7 +42,7 @@ export function replay(app, id) {
     scene++; again();
   };
   if (!s.q) {
-    if (scene < SC.length - 1) return talk.offer([scene ? ko`이어서 보기` : ko`대국 시작`, go], prev);
+    if (scene < SC.length - 1) return talk.offer([scene ? ko`이어서 보기` : ko`대국 시작`, go], prev || [ko`코치와 한 수씩 보기`, () => app.go('walk', g.id), 'talk']);
     mark(g.id); const redo = [ko`처음부터 다시`, () => { scene = 0; again(); }, 'redo', 'quiet'], back = [ko`다른 명경기 보기`, () => app.go('archive'), 'book'];
     if (g.id !== 'opera' || !reward(app, track('opera'), redo)) talk.offer(back, (g.id === 'opera' && upNext(app)) || redo); return;
   }

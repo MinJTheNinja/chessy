@@ -11,23 +11,23 @@ import {ko, en, change} from './lang.js';
 const FILES = {
   home: () => import('./views/home.js'), plan: () => import('./views/plan.js'), learn: () => import('./views/learn.js'), notes: () => import('./views/notes.js'),
   about: () => import('./views/about.js'), account: () => import('./views/account.js'), play: () => import('./views/play.js'), puzzle: () => import('./views/puzzle.js'),
-  review: () => import('./views/review.js'), basics: () => import('./views/basics.js'), bring: () => import('./views/bring.js'), trip: () => import('./views/trip.js'), archive: () => import('./views/archive.js'), dare: () => import('./views/dare.js'),
+  review: () => import('./views/review.js'), basics: () => import('./views/basics.js'), bring: () => import('./views/bring.js'), trip: () => import('./views/trip.js'), archive: () => import('./views/archive.js'), dare: () => import('./views/dare.js'), try: () => import('./views/try.js'), walk: () => import('./views/walk.js'),
 };
 // 화면 이름: [파일, 내보낸 이름]. PAGES는 글로 된 화면, STAGES는 판이 있는 화면
 const PAGES = {home: ['home'], hello: ['home', 'hello'], plan: ['plan'], learn: ['learn', 'learn'], notes: ['notes', 'notes'], about: ['about'], account: ['account'], bring: ['bring'], archive: ['archive', 'archive']};
-const STAGES = {play: ['play'], puzzle: ['puzzle'], trip: ['trip', 'trip'], opera: ['archive', 'opera'], replay: ['archive', 'replay'], moment: ['notes', 'moment'], review: ['review'], basics: ['basics'], dare: ['dare']};
+const STAGES = {play: ['play'], puzzle: ['puzzle'], trip: ['trip', 'trip'], opera: ['archive', 'opera'], replay: ['archive', 'replay'], moment: ['notes', 'moment'], review: ['review'], basics: ['basics'], dare: ['dare'], try: ['try'], walk: ['walk']};
 const VIEWS = {...PAGES, ...STAGES}, code = {}, coming = {};
 const pull = file => coming[file] ??= FILES[file]().then(m => { code[file] = m; }).catch(e => { delete coming[file]; throw e; });
 
 // 자리는 넷. 첫 자리가 내 기록이고, 나머지 화면은 모두 이 넷 가운데 하나에 딸려 있다
-const MENU = [['home', ko`내 체스`, 'notes'], ['play', ko`대국`, 'play'], ['learn', ko`연습`, 'puzzle'], ['archive', ko`명경기`, 'book']], PARENT = {plan: 'home', puzzle: 'learn', trip: 'learn', opera: 'archive', replay: 'archive', basics: 'learn', notes: 'home', moment: 'home', review: 'home', bring: 'home'};
-const BACK = {...PARENT, play: 'home', account: 'home', about: 'account'}; // 왼쪽 위 화살표가 가는 곳
-const TITLE = {home: ko`EasyMate(이지메이트) | 두는 이유까지 배우는 체스`, play: ko`대국`, puzzle: ko`퍼즐`, learn: ko`연습`, trip: ko`한칸이와 규칙 배우기`, opera: ko`오페라 게임`, archive: ko`명경기 자료실`, replay: ko`명경기 따라 두기`, plan: ko`일곱 번의 연습`, notes: ko`모든 기록`, moment: ko`다시 보기`, dare: ko`너라면 뭐 둘래?`, review: ko`대국 되짚기`, basics: ko`기초 마무리`, bring: ko`내 대국 가져오기`, about: ko`팀과 활동`, hello: ko`EasyMate 소개`, account: ko`내 계정`};
+const MENU = [['home', ko`내 체스`, 'notes'], ['play', ko`대국`, 'play'], ['learn', ko`연습`, 'puzzle'], ['archive', ko`명경기`, 'book']], PARENT = {plan: 'home', puzzle: 'learn', trip: 'learn', opera: 'archive', replay: 'archive', walk: 'learn', basics: 'learn', notes: 'home', moment: 'home', review: 'home', bring: 'home'};
+const BACK = {...PARENT, play: 'home', account: 'home', about: 'account', try: 'home'}; // 왼쪽 위 화살표가 가는 곳
+const TITLE = {home: ko`EasyMate(이지메이트) | 두는 이유까지 배우는 체스`, play: ko`대국`, puzzle: ko`퍼즐`, learn: ko`연습`, trip: ko`한칸이와 규칙 배우기`, opera: ko`오페라 게임`, archive: ko`명경기 자료실`, replay: ko`명경기 따라 두기`, walk: ko`명경기 해설`, plan: ko`일곱 번의 연습`, notes: ko`모든 기록`, moment: ko`다시 보기`, dare: ko`너라면 뭐 둘래?`, try: ko`1분 체험`, review: ko`대국 되짚기`, basics: ko`기초 마무리`, bring: ko`내 대국 가져오기`, about: ko`팀과 활동`, hello: ko`EasyMate 소개`, account: ko`내 계정`};
 const main = document.querySelector('#main'), top = document.querySelector('#top'), foot = document.querySelector('#foot');
 const MARK = '<svg viewBox="6 1 36 44" aria-hidden="true"><path d="M19 25h10q1 9 9 13.5V44H10v-5.5Q18 34 19 25z" fill="currentColor"/><rect x="14" y="26.8" width="20" height="3.8" rx="1.9" fill="currentColor"/><circle cx="24" cy="16.5" r="10" fill="currentColor"/><path d="M11.2 16.5a12.8 12.8 0 0 1 25.6 0" fill="none" stroke="currentColor" stroke-width="2.5"/><rect x="8.3" y="12.3" width="5.6" height="9.8" rx="2.6" fill="var(--mark)"/><rect x="34.1" y="12.3" width="5.6" height="9.8" rx="2.6" fill="var(--mark)"/></svg>';
 
 /* 뒤로 가기나 새로고침 뒤에도 같은 노트, 같은 대국을 열 수 있게 주소 기록에 열쇠만 남긴다 */
-const KEPT = ['moment', 'review', 'basics', 'puzzle', 'learn', 'replay'];
+const KEPT = ['moment', 'review', 'basics', 'puzzle', 'learn', 'replay', 'walk'];
 function pack(v, arg) {
   if (!arg || !KEPT.includes(v)) return null;
   return typeof arg === 'string' ? {text: arg} : arg.like ? null : arg.fen ? {note: arg.fen + arg.u} : arg.id ? {game: arg.id} : null;
@@ -95,7 +95,7 @@ const app = {
     try {
       const r = await fetch('/api/session', {signal: AbortSignal.timeout?.(15_000)}); if (!r.ok) throw new Error('session');
       const s = await r.json(); if (my !== asked) return;
-      app.server = s; caps.coach = s.coach; caps.voice = s.voice; if (!counted) { counted = true; stats.begin(s.analytics); }
+      app.server = s; caps.coach = s.coach; caps.free = s.plus ? 0 : s.free; caps.voice = s.voice; if (!counted) { counted = true; stats.begin(s.analytics); }
       if (s.degraded) throw new Error('database');
       app.known = 'ok'; app.user = s.user; app.header();
       if (s.user) await connect(s.user); if (my !== asked) return;

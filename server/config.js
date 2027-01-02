@@ -18,9 +18,11 @@ export const config = {
   coachEnabled: Boolean(env.ANTHROPIC_API_KEY),
   coachModel: env.COACH_MODEL || 'claude-opus-5-6',
   // 하루 사용 한도. 비용이 예상 밖으로 커지는 것을 막는다.
-  coachPerGuest: Number(env.COACH_DAILY_GUEST || 10),
-  coachPerUser: Number(env.COACH_DAILY_USER || 60),
-  coachPerNew: Number(env.COACH_DAILY_NEW || 20), // 가입한 지 하루가 안 된 비밀번호 계정
+  coachPerGuest: Number(env.COACH_DAILY_GUEST || 5),
+  coachPerUser: Number(env.COACH_DAILY_USER || 10), // 무료 회원
+  coachPerPlus: Number(env.COACH_DAILY_PLUS || 200), // 유료 회원. 사람이 쓰기에는 넉넉하고, 프로그램으로 돌리는 것만 막는다
+  plusTotal: Number(env.COACH_DAILY_PLUS_TOTAL || 3000), // 유료 회원의 몫은 무료 손님이 몰려도 줄지 않게 따로 센다
+  classicTotal: Number(env.CLASSIC_DAILY_TOTAL || 150), // 명경기 설명을 하루에 새로 만드는 수. 한 번 만든 설명은 모두가 나눠 본다
   coachPerPlace: Number(env.COACH_DAILY_PLACE || 300), // 한 인터넷 주소에서 손님과 새 계정이 함께 쓰는 몫
   signupsPerPlace: Number(env.SIGNUP_DAILY_PLACE || 40), // 학교나 행사장은 여러 명이 한 주소를 쓴다
   // 가입 인증코드를 보내는 메일. 둘 다 없으면 이메일 가입은 닫히고 Google 가입만 된다

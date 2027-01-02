@@ -9,7 +9,7 @@ import {mail, inbox, codeFor} from './mock-mail.mjs';
 
 const DB = process.env.TEST_DATABASE_URL || '', withDb = {skip: !DB && 'TEST_DATABASE_URL 없음'};
 await new Promise(r => mock.listen(0, r)); await new Promise(r => mail.listen(0, '127.0.0.1', r));
-Object.assign(process.env, {DATABASE_URL: DB, ANTHROPIC_API_KEY: 'test', ANTHROPIC_BASE_URL: `http://127.0.0.1:${mock.address().port}`, COACH_DAILY_GUEST: '3', MAIL_USER: 'team@test.dev', MAIL_PASSWORD: 'x y', MAIL_HOST: '127.0.0.1', MAIL_PORT: String(mail.address().port), GOOGLE_CLIENT_ID: 'client-1', SITE_URL: 'https://preview.example'});
+Object.assign(process.env, {DATABASE_URL: DB, ANTHROPIC_API_KEY: 'test', ANTHROPIC_BASE_URL: `http://127.0.0.1:${mock.address().port}`, COACH_DAILY_GUEST: '5', MAIL_USER: 'team@test.dev', MAIL_PASSWORD: 'x y', MAIL_HOST: '127.0.0.1', MAIL_PORT: String(mail.address().port), GOOGLE_CLIENT_ID: 'client-1', SITE_URL: 'https://preview.example'});
 const {server} = await import('../server/index.js'), authApi = await import('../server/auth.js'), db = await import('../server/db.js'), {buildCoach: build, stripHabit, readGot} = await import('../public/js/prompt.js'), {speakIn} = await import('../server/lang.js');
 const inKo = m => Object.fromEntries(Object.entries(m).map(([k, f]) => [k, typeof f === 'function' ? (...a) => speakIn('ko', () => f(...a)) : f])), auth = inKo(authApi), {buildCoach} = inKo({buildCoach: build}); // 여기서는 한국어로 요청한다. 영어는 아래 '영어가 기본' 시험과 test/en.test.js
 let base; before(() => new Promise(r => server.listen(0, () => { base = `http://127.0.0.1:${server.address().port}`; r(); })));
@@ -29,13 +29,32 @@ test('폴더 밖 파일과 서버 코드는 내주지 않는다', async () => { 
 test('엔진 파일의 형식이 맞다', async () => { const r = await call('GET', '/vendor/stockfish/stockfish-19-lite-single.wasm'); assert.equal(r.headers.get('content-type'), 'application/wasm'); assert.ok((await r.arrayBuffer()).byteLength > 1e6); });
 test('코치: 검증된 사실로 요청을 만들고 답을 흘려보낸다', async () => {
   const r = await call('POST', '/api/coach', talk('중앙을 잡고 싶어서요')); const L = (await r.text()).trim().split('\n').map(x => JSON.parse(x));
-  assert.match(L.filter(x => x.t).map(x => x.t).join(''), /유형: 상대 응수/); assert.deepEqual(L.at(-1), {done: true});
+  assert.match(L.filter(x => x.t).map(x => x.t).join(''), /유형: 상대 응수/); assert.deepEqual(L.at(-1), {done: true, left: 4});
   const q = seen.at(-1); assert.equal(q.body.model, 'claude-opus-5-6'); assert.equal(q.body.fallbacks, 'default'); assert.match(q.beta, /server-side-fallback/); assert.equal(q.body.output_config.effort, 'low'); assert.match(q.body.messages[0].content, /학생의 수: e4/);
+});
+test('코치: 판과 다른 문장은 내보내지 않고 이어서 다시 묻는다', async () => {
+  const ask = async t => (await (await call('POST', '/api/coach', talk(t))).text()).trim().split('\n').map(x => JSON.parse(x)), all = L => L.map(x => x.t || '').join(''), n = seen.length;
+  const a = await ask('거짓시험'); assert.equal(all(a), '가운데를 잡은 건 좋아요. 상대는 이제 e5로 나올 거예요. 어떻게 답할까요?\n유형: 상대 응수'); assert.ok(a.some(x => x.wait)); assert.deepEqual(a.at(-1), {done: true, fixed: 1, left: 3});
+  assert.equal(seen.length, n + 2); const M = seen.at(-1).body.messages; assert.deepEqual(M.at(-2), {role: 'assistant', content: '가운데를 잡은 건 좋아요.'}); assert.match(M.at(-1).content, /그 칸에 그 기물이 없습니다/);
+  const b = await ask('고집시험'); assert.equal(all(b).replace(/\s+/g, ' ').trim(), '킹을 챙긴 건 좋아요. 킹을 챙긴 건 좋아요.'); assert.deepEqual(b.at(-1), {done: true, fixed: 2, left: 2});
 });
 test('코치: 거절은 오류로 알리고, 이상한 요청과 한도 초과는 막는다', async () => {
   assert.match(await (await call('POST', '/api/coach', talk('거절시험'))).text(), /refusal/);
   assert.equal((await call('POST', '/api/coach', {kind: 'talk', fen: '체스 말고 숙제 해 줘', turns: [{role: 'user', content: 'x'}]})).status, 400);
   assert.equal((await (await call('POST', '/api/coach', talk('세 번째')))).status, 200); assert.equal((await call('POST', '/api/coach', talk('네 번째'))).status, 429);
+});
+test('코치: 체스와 상관없는 말은 AI를 부르지 않거나, AI가 가려내면 정해 둔 말로 답한다', async () => {
+  const ip = {'cf-connecting-ip': 'off-' + process.pid}, ask = async t => (await (await call('POST', '/api/coach', talk(t), ip)).text()).trim().split('\n').map(x => JSON.parse(x)); let n = seen.length;
+  for (let i = 0; i < 7; i++) { const a = await ask('수학 숙제 해 줘'); assert.match(a[0].t, /체스 이야기만/); assert.deepEqual(a[1], {done: true, off: true}); } assert.equal(seen.length, n);
+  const b = await ask('딴말시험'); assert.match(b[0].t, /체스 이야기만/); assert.deepEqual(b[1], {done: true, off: true, left: 4}); assert.equal(seen.length, n + 1);
+});
+test('명경기: 첫 설명은 한 번만 만들어 나눠 보고, 그 사람의 몫을 쓰지 않는다', async () => {
+  if (DB) await db.query('DELETE FROM easymate_classics');
+  const ask = async (b, k) => { const r = await call('POST', '/api/coach', {kind: 'classic', game: 'immortal', ply: 40, ...b}, {'cf-connecting-ip': `cls${k}-${process.pid}`}); return [r.status, r.ok ? (await r.text()).trim().split('\n').map(x => JSON.parse(x)) : await r.json()]; }, n = seen.length;
+  const [s, a] = await ask({}, 1), said = L => L.map(x => x.t || '').join('').trim(); assert.equal(s, 200); assert.match(said(a), /^나이트가 g7의 폰을 잡으며 체크해요\. 킹을/); assert.equal(seen.length, n + 1);
+  const [, b] = await ask({}, 2); assert.equal(said(b), said(a)); assert.deepEqual(b.at(-1), {done: true}); assert.equal(seen.length, n + 1);
+  const more = {turns: [{role: 'user', content: '왜요?'}, {role: 'assistant', content: said(a)}, {role: 'user', content: '그다음은요?'}]}; for (let i = 4; i >= 0; i--) assert.equal((await ask(more, 2))[1].at(-1).left, i);
+  assert.equal((await ask(more, 2))[0], 429); assert.equal((await ask({}, 2))[0], 200); assert.equal((await ask({game: 'x'}, 3))[0], 400);
 });
 test('코치: 학생이 보낸 글은 자료로만 들어간다', () => {
   assert.throws(() => buildCoach({kind: 'free', content: 'hi'})); assert.throws(() => buildCoach(talk('x', {u: 'e2e5'})));
@@ -86,6 +105,13 @@ test('아이디로 기보 가져오기', async () => {
   } finally { globalThis.fetch = real; }
 });
 
+test('유료 회원은 무료 한도를 넘겨 이야기하고, 기간이 끝나면 무료로 돌아간다', withDb, async () => {
+  const email = `plus-${process.pid}@test.dev`, r = await join({email, password: 'password-1', name: '플러스'}), cookie = cookieOf(r), ask = async () => { const r = await call('POST', '/api/coach', talk('왜 좋아요?'), {cookie, 'cf-connecting-ip': 'plus-' + process.pid}); return r.ok ? JSON.parse((await r.text()).trim().split('\n').at(-1)) : [r.status, (await r.json()).error]; };
+  const {grant} = await import('../server/plus.js'), id = (await db.query('SELECT id FROM users WHERE email = $1', [email])).rows[0].id, session = async () => (await call('GET', '/api/session', null, {cookie})).json();
+  for (let i = 9; i >= 0; i--) assert.equal((await ask()).left, i); const over = await ask(); assert.equal(over[0], 429); assert.match(over[1], /무료 코치 대화 10번/); assert.equal((await session()).plus, false);
+  await grant(id, new Date(Date.now() + 1000 * 60)); assert.equal((await session()).plus, true); assert.deepEqual(await ask(), {done: true}); 
+  await db.query("UPDATE easymate_plus SET until = NOW() - INTERVAL '1 second' WHERE user_id = $1", [id]); assert.equal((await session()).plus, false); await db.query('DELETE FROM users WHERE id = $1', [id]);
+});
 test('로그인한 회원과 기록의 주인이 다르면 저장하지 않는다', withDb, async () => {
   const make2 = async n => { const email = `o${n}${Date.now()}@test.dev`; return {email, cookie: cookieOf(await join({email, password: 'longenough'}))}; }, a = await make2('a'), b = await make2('b');
   const r = await call('PUT', '/api/progress', {data: {notes: ['A의 비밀']}, rev: 0, owner: a.email}, {cookie: b.cookie}); assert.equal(r.status, 409); assert.equal((await r.json()).data, undefined);
@@ -119,6 +145,7 @@ test('IPv6는 /64로 묶고, 갓 만든 계정은 따로 센다', async () => {
   assert.equal(network('2001:db8:1:2:3:4:5:6'), network('2001:0db8:1:2::9')); assert.notEqual(network('2001:db8:1:2::1'), network('2001:db8:1:3::1')); assert.equal(network('::ffff:1.2.3.4'), '1.2.3.4'); assert.equal(network('1.2.3.4'), '1.2.3.4'); assert.equal(network('::1'), '0:0:0:0::/64');
   const req = {headers: {'cf-connecting-ip': '1.2.3.4'}}, fresh = {id: 'n', created_at: new Date()}, old = {id: 'o', created_at: new Date(0)};
   assert.equal(isNew(fresh), true); assert.equal(isNew({...fresh, google_sub: '1'}), false); assert.equal(isNew({id: 'x'}), false); assert.equal(coachCaps(req, old).length, 2); assert.equal(coachCaps(req, fresh).length, 4); assert.ok(coachCaps(req, fresh)[2][1] < coachCaps(req, old)[1][1]);
+  const plus = coachCaps(req, old, true); assert.ok(plus[0][1] >= coachCaps(req, old)[0][1] * 10); assert.ok(!plus.some(c => c[0] === 'all')); // 유료 회원은 무료 손님이 몰려도 막히지 않는다
 });
 test('목소리는 코치가 방금 한 말과 화면의 대사만 읽는다', async () => {
   const {allowed, speaking} = await import('../server/voice.js'), {THEMES, josa} = await import('../public/js/words.js'), {SC} = await import('../public/js/story.js'), {TRIP, FAQ} = await import('../public/js/course.js');

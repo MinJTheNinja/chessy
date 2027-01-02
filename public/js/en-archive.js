@@ -134,7 +134,7 @@ export default {
   "이제 돌려줄 차례": "Time to hit back",
   "흰 폰이 b7에 와 있고, a6의 룩과 d5의 비숍도 준비됐어요. e3의 검은 룩은 흰 퀸을 공격해요.": "A white pawn has reached b7, and the rook on a6 and the bishop on d5 are ready. The black rook on e3 is attacking White's queen.",
   "흰 차례예요. 퀸을 피하는 대신 무엇을 할까요?": "It's White's move. What can you do instead of moving the queen?",
-  "비숍이 f7의 폰을 잡으며 체크해요. 룩이 잡으면 b8에서 폰이 퀸이 되면서 또 체크예요. 그다음 룩이 h6에서 킹 앞을 열어 체크메이트까지 이어져요.": "The bishop captures the pawn on f7 with check. If the rook takes it, the pawn becomes a queen on b8 with another check. Then the rook opens up the king on h6, and it all leads to checkmate.",
+  "비숍이 f7의 폰을 잡으며 체크해요. 룩이 잡으면 b8에서 폰이 퀸이 되면서 또 체크예요. 그다음 룩이 h6에서 킹 앞을 열어 체크메이트까지 이어져요.": "The bishop captures the pawn on f7 with check. If the rook takes it, the pawn becomes a queen on b8 with another check. Then the rook goes to h6 to break open the king's cover, and it all leads to checkmate.",
   "침착함이 이긴 판": "Won by staying calm",
   "공격을 받을 때는 겁내지 말고 하나씩 세어 보세요. 상대 기물이 다 쓰이고 나면 내 차례가 와요. 마셜이 이 공격을 몇 년 동안 숨겨 뒀다는 이야기는 확실하지 않아요.": "When you're under attack, don't be scared. Count the threats one by one. Once your opponent's pieces are used up, your turn comes. The story that Marshall kept this attack secret for years isn't certain.",
   "움직일수록 나빠지는 판": "Every move makes it worse",

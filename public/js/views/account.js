@@ -1,5 +1,6 @@
 import {el, add, h, p, act} from '../ui.js';
 import {ko, lang} from '../lang.js';
+import {caps} from '../voice.js';
 import {S, connect, flush, forget, wipe} from '../state.js';
 
 async function post(path, body = {}) {
@@ -27,6 +28,7 @@ function mine(app, page, says) {
   const gone = el('div', {hidden: true}, p(ko`계정과 모든 학습 기록이 지워지고 되돌릴 수 없어요. 계속하려면 가입한 이메일을 써 주세요.`), mail,
     act(ko`계정 지우기`, async () => { try { await post('/api/auth/delete', {confirm: mail.value.trim()}); forget(); app.user = null; app.header(); app.go('home'); } catch (e) { says.textContent = e.message; } }, 'trash'));
   page.append(h(1, ko`${app.user.name} 님`), p(ko`${app.user.email}${google ? ko` Google 계정으` : ko`으`}로 로그인했어요. 기록과 연습이 이 계정에 저장돼서 다른 기기에서도 이어 할 수 있어요.`),
+    caps.coach && caps.free > 0 && p(ko`AI 코치와는 하루 ${caps.free}번까지 무료로 이야기할 수 있어요.`),
     out, act(ko`계정을 지우고 싶어요`, () => { gone.hidden = !gone.hidden; }, 'trash', 'quiet'), gone, says);
 }
 

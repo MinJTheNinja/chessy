@@ -10,6 +10,7 @@ import {EXTRA} from '../story.js';
 import {TRIP, LAST} from '../course.js';
 import {face} from '../talk.js';
 import {DRILLS} from '../endings.js';
+import {nextWalk} from './walk.js';
 import {ko} from '../lang.js';
 
 const did = id => S.drills?.[id]?.ok > 0;
@@ -42,6 +43,7 @@ export function learn(app) {
     due.length && place('wk', ko`내가 놓친 장면`, ko`때가 되어 다시 꺼내 온 장면이에요`, () => app.go('puzzle', 'mine')),
     place('wn', ko`실력에 맞는 퍼즐`, ko`지금 Elo에 맞는 문제를 하나씩 풀어요`, () => app.go('puzzle')),
     place('bb', ko`전술 하나씩`, ko`포크, 핀, 메이트를 골라서 익혀요`, to('tactics')),
+    place('bq', ko`명경기 해설`, ko`${nextWalk().name}, ${nextWalk().y}년. 한 수씩 넘기며 왜 뒀는지 물어봐요`, () => app.go('walk')),
     place('wr', ko`이긴 판 끝내기`, ko`앞선 판을 컴퓨터와 끝까지 둬요`, to('ends'))].filter(Boolean)))];
 }
 function tacticPage(app) {
