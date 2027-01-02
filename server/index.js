@@ -49,7 +49,7 @@ async function sendScene(req, res, code, png) {
     const body = await card(s.fen, lang()); return res.writeHead(200, {'content-type': 'image/png', 'content-length': body.length, 'cache-control': 'public, max-age=604800'}).end(req.method === 'HEAD' ? undefined : body);
   }
   const q = lang() === 'ko' ? '?lang=ko' : '';
-  if (!s) return sendFile(req, res, page('/m', ko`너라면 뭐 둘래? | EasyMate`, ko`친구가 보낸 체스 장면이에요.`, at, {image: config.siteUrl + '/img/share.png', size: [1200, 630]}));
+  if (!s) return sendFile(req, res, page('/m', ko`너라면 뭐 둘래? | EasyMate`, ko`친구가 보낸 체스 장면이에요.`, at, {image: `${config.siteUrl}/img/${lang() === 'ko' ? 'share' : 'share-en'}.png`, size: [1200, 630]}));
   return sendFile(req, res, page('/m', ko`너라면 뭐 둘래?`, ko`친구가 이 자리에서 아쉬운 수를 뒀어요. ${s.why ? ko`그때 생각은 “${s.why}” ` : ''}가입 없이 바로 한 수 둬 보세요.`, at, {image: `${at}.png${q}`, size: SIZE}));
 }
 

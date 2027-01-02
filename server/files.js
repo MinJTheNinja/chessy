@@ -60,8 +60,8 @@ if (config.production) {
   versions.fonts = hash(read('vendor/fonts/fonts.css'));
 }
 const WORDS = {
-  en: {locale: 'en_US', alt: 'Hankan the wooden pawn explains why the rook goes to the back rank', skip: 'Skip to content', trip: 'Learn the rules of chess', play: 'Play the computer', puzzle: 'Chess puzzles', archive: 'Famous games', about: 'Team and activities', script: 'Please turn on JavaScript in your browser to use this site.'},
-  ko: {locale: 'ko_KR', alt: '체스판 위에서 나무 폰 한칸이가 룩을 끝줄로 보내는 이유를 설명하는 장면', skip: '본문으로 가기', trip: '체스 규칙 배우기', play: '컴퓨터와 두기', puzzle: '체스 퍼즐', archive: '명경기', about: '팀과 활동', script: '이 사이트를 쓰려면 브라우저에서 자바스크립트를 켜 주세요.'},
+  en: {locale: 'en_US', share: 'share-en', alt: 'Hankan the wooden pawn explains why the rook goes to the back rank', skip: 'Skip to content', trip: 'Learn the rules of chess', play: 'Play the computer', puzzle: 'Chess puzzles', archive: 'Famous games', about: 'Team and activities', script: 'Please turn on JavaScript in your browser to use this site.'},
+  ko: {locale: 'ko_KR', share: 'share', alt: '체스판 위에서 나무 폰 한칸이가 룩을 끝줄로 보내는 이유를 설명하는 장면', skip: '본문으로 가기', trip: '체스 규칙 배우기', play: '컴퓨터와 두기', puzzle: '체스 퍼즐', archive: '명경기', about: '팀과 활동', script: '이 사이트를 쓰려면 브라우저에서 자바스크립트를 켜 주세요.'},
 };
 const code = p => versions ? `/v/${versions.code}${p}` : p, image = p => versions ? `/v/${versions.img}${p}` : p;
 
