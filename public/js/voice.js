@@ -48,7 +48,7 @@ export function listen(on) {
 /* 코치에게 묻기. 답이 오는 대로 onText에 전체 글을 넘긴다.
    첫 글자나 다음 글자가 오래 오지 않거나 연결이 끊기면 그만두고, 그때까지 받은 글을 오류의 part에 담는다 */
 const FIRST = {talk: 15_000}, SLOW_FIRST = 30_000, GAP = 12_000;
-export async function askCoach(body, onText, signal) {
+export async function askCoach(body, onText, signal, onEnd) {
   if (host.ask) return host.ask(body, onText);
   const from = Date.now(), tell = more => send('coach_reply', {kind: body.kind, scene: body.scene, seconds: Math.round((Date.now() - from) / 1000), ...more});
   const stop = new AbortController(), quit = () => stop.abort(); let all = '', timer, late = false;
@@ -66,7 +66,7 @@ export async function askCoach(body, onText, signal) {
         if (!l) continue; const o = JSON.parse(l);
         if (o.t) { wait(GAP); onText(all += o.t); }
         if (o.wait) { wait(FIRST.talk); onText(all); } // 서버가 틀린 문장을 빼고 이어서 묻는 중
-        if (o.done) { tell({ok: true, fixed: o.fixed || 0}); return all; }
+        if (o.done) { tell({ok: true, fixed: o.fixed || 0, ...(o.off ? {off: true} : {})}); onEnd?.(o); return all; }
         if (o.error) throw fail(o.error, o.error === 'busy' ? ko`코치에게 질문이 몰리고 있어요. 조금 뒤에 다시 물어봐 주세요.` : '');
       }
       if (done) throw fail('cut', all ? ko`여기서 연결이 끊겼어요.` : '');

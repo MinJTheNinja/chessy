@@ -119,7 +119,7 @@ function wrong(s, w, hide, near) {
 
   const count = told ? '' : each('mateIn', (g, m) => !not(m) && !/막|피하|avoid|stop|prevent/.test(t) && !w.mates.has(N[g.n] || +g.n) && 'mate'); if (count) return count;
   if (told || /(?:않|아니|없|못)[^.]*$|\bnot\b|n't|막|피하|avoid|stop|prevent/.test(t)) return '';
-  const ends = /체크메이트(?:예|이에|였|가 되|가 돼|입니다)|checkmate\b/.test(t) && !ask && !/수 ?(?:안에|만에)|(?:mate|checkmate) in/.test(t) && !/[?？]/.test(t);
+  const ends = /체크메이트(?:예|이에|였|가 되|가 돼|입니다)|checkmate\b/.test(t) && !ask && !/수 ?(?:안에|만에)|(?:mate|checkmate) in|leads? to/.test(t) && !/[?？]/.test(t);
   if (ends && (!w.ends || (moves.length && !w.moves.some(x => x.san.endsWith('#') && moves.some(y => y.p === x.t && y.to === x.to))))) return 'mate';
   if (/체크(?:해|가 |할|하면|였|예)|(?:gives?|with|is) check\b/.test(t) && moves.length && !w.moves.some(x => /[+#]$/.test(x.san) && moves.some(y => y.p === x.t && y.to === x.to))) return 'check';
   return '';

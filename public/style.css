@@ -229,3 +229,4 @@ body:has(.stage:not(.setting)){height:100vh;height:var(--vh,100dvh);min-height:0
 @media(max-width:900px){.habit-ask{margin:12px 0}.spot .pips i{width:14px;height:14px}}
 @media(max-width:900px){.habit .spot-board{width:min(100%,calc(100vh - 590px),400px)}}
 .read-all{margin:36px 0 0}.read-all .main{margin-top:6px}
+.left-note{margin:8px 0 0 58px;color:var(--soft)}@media(max-width:900px){.left-note{margin-left:48px}}

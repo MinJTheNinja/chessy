@@ -10,6 +10,7 @@ import {stripHabit, readHabit, readGot} from './prompt.js';
 import {voice, hush, listen, canListen, askCoach, caps, host} from './voice.js';
 import {board} from './board.js';
 import {readMove, narrow, readBoard} from './moves.js';
+import {offTopic, backToBoard} from './topic.js';
 import {ko, cap} from './lang.js';
 
 const QUIET = 14_000; // 이만큼 새 글자가 없으면 기다리지 않고 엔진 설명으로 넘어간다
@@ -96,35 +97,45 @@ export class Talk {
     this.you(text, Boolean(r.move)); if (r.move) { board.done(r.move); return true; }
     if (r.many) this.many = r.many; this.coach(r.ask || r.no); return true;
   }
-  /* topic: {fen, m(없으면 아직 고르기 전), ask: 'why'|'question', last: {fen, m}(방금 둔 수), scene, src, gid, ply, foe(상대의 수), check(자기 말로 정리하는 중), ready(f)(답하기 직전), got(맞게 정리했는지), after()} */
+  /* topic: {fen, m(없으면 아직 고르기 전), ask: 'why'|'question', last: {fen, m}(방금 둔 수), scene, src, gid, ply, foe(상대의 수), check(자기 말로 정리하는 중), ready(f)(답하기 직전), got(맞게 정리했는지), game: {id, ply}(명경기의 수), after()} */
   about(topic) { this.topic = topic; this.turns = []; }
+  /* 명경기의 수를 처음 설명해 달라고 한다. 누구에게나 같은 답이라 서버가 만들어 둔 것을 준다 */
+  async explain(text) { this.you(text); this.turns = []; this.topic.first = true; await this.answer(text, this.topic, false); }
   async heard(text) {
     if (this.guide) return this.guide(text); // 규칙을 배우는 동안에는 그 화면이 직접 알아듣는다
     if (this.hands(text)) return;
     let T = this.topic; this.you(text); if (!T) return;
+    if (offTopic(text)) { this.coach(backToBoard()); return; } // 체스와 상관없는 말에는 AI를 부르지 않는다
     // 코치가 이유를 물었거나, 내 차례에 방금 둔 수의 이유를 말했을 때만 '이유'로 본다
     const back = !T.m && T.last && isReason(text); if (back) T = {...T, ...T.last, last: null, ask: 'why'};
     const why = Boolean(T.m && T.src && T.ask === 'why' && !this.topic.told && !isQuestion(text)); if (why) this.topic.told = true;
+    await this.answer(text, T, why);
+  }
+  async answer(text, T, why) {
     this.abort?.abort(); for (const l of this.log.querySelectorAll('.thinking')) l.remove(); this.abort = new AbortController(); hush();
     const id = ++this.id, turns = this.turns, s = this.coach(ko`판을 다시 보고 있어요.`, {speak: false, quiet: true}), line = s.parentNode; line.classList.add('thinking'); let f, top;
     const keep = more => f && note(T.fen, T.m, f, T.src, {why: cut(text, 300), ...(T.gid ? {gid: T.gid, ply: T.ply} : {}), ...more});
-    try { if (T.m) { f = await facts(T.fen, T.m); top = f.top; if (why) keep(); } else top = await look(T.fen); }
+    const first = T.first; T.first = false;
+    if (!T.game) try { if (T.m) { f = await facts(T.fen, T.m); top = f.top; if (why) keep(); } else top = await look(T.fen); }
     catch { line.classList.remove('thinking'); s.textContent = ko`체스 엔진을 불러오지 못해서 지금은 판을 볼 수 없어요. 잠시 뒤 다시 말해 주세요.`; this.tell(s.textContent); return; }
     if (id !== this.id) return; if (f) T.ready?.(f); turns.push({role: 'user', content: cut(text, 700)});
-    const body = {kind: 'talk', fen: T.fen, scene: T.scene, elo: S.me.elo, top, turns, ...(T.shown === false ? {shown: false} : {}), ...(T.foe ? {foe: true} : {}), ...(T.check ? {check: true} : {}), ...(T.last && !T.m ? {last: {fen: T.last.fen, u: uci(T.last.m)}} : {}), ...(f ? {u: uci(T.m), mine: f.mine, grade: f.grade, theme: f.d.theme, theme_kind: f.d.kind} : {})};
+    const body = T.game ? {kind: 'classic', game: T.game.id, ply: T.game.ply, scene: 'classic', turns: first ? [] : turns} : {kind: 'talk', fen: T.fen, scene: T.scene, elo: S.me.elo, top, turns, ...(T.shown === false ? {shown: false} : {}), ...(T.foe ? {foe: true} : {}), ...(T.check ? {check: true} : {}), ...(T.last && !T.m ? {last: {fen: T.last.fen, u: uci(T.last.m)}} : {}), ...(f ? {u: uci(T.m), mine: f.mine, grade: f.grade, theme: f.d.theme, theme_kind: f.d.kind} : {})};
     const said = await this.stream(s, body, id); if (id !== this.id) return;
-    if (said.ok) { if (why) keep({type: readHabit(said.raw)}); turns.push({role: 'assistant', content: said.text}); this.tell(said.text); if (T.check) T.got?.(readGot(said.raw)); }
+    if (said.off) { turns.pop(); this.tell(said.text); if (why) { this.topic.told = false; keep({why: ''}); } }
+    else if (said.ok) { if (why) keep({type: readHabit(said.raw)}); turns.push({role: 'assistant', content: said.text}); this.tell(said.text); if (T.check) T.got?.(readGot(said.raw)); this.count(said.left); }
     else {
-      turns.pop(); const own = this.plain(T, f);
+      turns.pop(); if (T.game) { f = await facts(T.fen, T.m).catch(() => null); if (id !== this.id) return; } const own = this.plain(T, f);
       if (said.part) s.textContent = ko`${said.part}\n여기서 연결이 끊겼어요. 다시 물어봐 주세요.`; else { s.textContent = [said.why || ko`지금은 코치와 이야기할 수 없어요.`, own].filter(Boolean).join(' '); if (own) voice(own); }
       this.tell(s.textContent);
     }
     if (this.topic === T && !this.ways.children.length) T.after?.(); this.down(line);
   }
+  /* 무료 대화가 얼마 남지 않았을 때만 알린다 */
+  count(left) { this.log.querySelector('.left-note')?.remove(); if (left >= 0 && left <= 3) this.log.append(para(left ? ko`오늘 무료 대화가 ${left}번 남았어요.` : ko`오늘의 무료 대화를 모두 썼어요. 내일 다시 이야기할 수 있어요.`, 'small left-note')); }
   /* AI 없이 엔진 결과만으로 하는 말 */
   plain(T, f) {
     if (!f || T.shown === false) return ''; const best = doing(f.best), same = uci(f.best) === uci(T.m), theme = f.d.theme && f.d.theme !== 'plan';
-    const mine = !T.foe && theme && !same; let next = '';
+    const mine = !T.foe && !T.game && theme && !same; let next = '';
     if (!same && f.mine.pv[1]) { const c = new Chess(T.fen); c.move(uci(T.m)); const r = c.move(mv(f.mine.pv[1])); if (r.captured || /[+#]/.test(r.san)) next = ko` 이 수 뒤에는 ${T.foe ? ko`나에게` : ko`상대에게`} ${josa(doing(r), '이', '가')} 있어요.`; }
     return ko`이 수는 ${gradeName(f.grade)}예요.${same ? ko` 엔진이 추천하는 수와 같아요.` : ko` 엔진은 ${josa(best, '을', '를')} 더 좋게 봐요.`}${mine ? ` ${phrase({theme: f.d.theme, kind: f.d.kind, ans: []})}.` : ''}${next}`;
   }
@@ -135,8 +146,8 @@ export class Talk {
     let spoken = 0, begun = false, shown = '', timer, stuck; const ctl = this.abort ||= new AbortController();
     const quiet = new Promise((_, no) => { stuck = () => { clearTimeout(timer); timer = setTimeout(() => { no(Object.assign(new Error('quiet'), {say: ko`코치의 답이 늦어지고 있어요.`})); ctl.abort(); }, QUIET); }; stuck(); });
     const flow = (raw, fin) => { const s = stripHabit(raw); if (!s) return; line.classList.remove('thinking'); p.textContent = shown = s; const r = s.slice(spoken), e = fin ? r.length : Math.max(...['. ', '? ', '! '].map(x => r.lastIndexOf(x))) + 1, part = r.slice(0, e).trim(); if (e > 0 && part) { spoken += e; voice(part, begun); begun = true; } if (this.log.contains(line)) this.down(line); };
-    let live = true;
-    try { const raw = await Promise.race([askCoach(body, t => { stuck(); if (live && id === this.id) flow(t); }, ctl.signal), quiet]); if (id === this.id) flow(raw, true); return {ok: true, raw, text: stripHabit(raw) || ko`네.`}; }
+    let live = true, end = {};
+    try { const raw = await Promise.race([askCoach(body, t => { stuck(); if (live && id === this.id) flow(t); }, ctl.signal, o => { end = o; }), quiet]); if (id === this.id) flow(raw, true); return {ok: true, raw, text: stripHabit(raw) || ko`네.`, off: end.off, left: end.left}; }
     catch (e) { line.classList.remove('thinking'); return {ok: false, why: e.say, part: shown}; }
     finally { live = false; clearTimeout(timer); if (this.abort === ctl) this.abort = null; }
   }

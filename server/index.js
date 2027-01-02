@@ -4,7 +4,10 @@ import {fileURLToPath} from 'node:url';
 import {config} from './config.js';
 import {pool, prepare, status} from './db.js';
 import * as auth from './auth.js';
-import {coach} from './coach.js';
+import {coach, recite} from './coach.js';
+import {buildClassic, keep, kept} from './classic.js';
+import {isPlus} from './plus.js';
+import {backToBoard, offTopic} from '../public/js/topic.js';
 import {allowed, speak, voiceReady} from './voice.js';
 import {mailReady} from './mail.js';
 import {buildCoach} from '../public/js/prompt.js';
@@ -14,7 +17,7 @@ import {importGames} from './imports.js';
 import {esc, find, page, sendFile, text} from './files.js';
 import {each, lang, ko} from '../public/js/lang.js';
 import {speakIn, tongueOf} from './lang.js';
-import {actor, address, burst, coachCaps, place, spend, sweep} from './limits.js';
+import {actor, address, burst, coachCaps, giveBack, place, spend, sweep} from './limits.js';
 
 /* 화면 주소와 검색 결과에 보일 글 */
 const PAGES = each(() => ({
@@ -26,6 +29,7 @@ const PAGES = each(() => ({
   '/opera': [ko`오페라 게임, 1858년 파리 | EasyMate`, ko`폴 모피의 명경기를 직접 두어 보며 배워요.`],
   '/archive': [ko`체스 명경기 자료실 | EasyMate`, ko`1834년부터 2016년까지의 체스 명경기를 결정적인 순간마다 직접 두어 보며 배워요.`],
   '/replay': [ko`명경기 따라 두기 | EasyMate`, ko`명경기의 결정적인 순간에 앉아 직접 수를 골라 봐요.`],
+  '/walk': [ko`코치와 한 수씩 보는 체스 명경기 | EasyMate`, ko`실제로 있었던 명경기를 한 수씩 넘기며, 궁금한 수에서 멈춰 왜 뒀는지 코치에게 물어봐요.`],
   '/plan': [ko`내 Elo로 만드는 체스 연습 | EasyMate`, ko`지금 Elo와 목표, 지난 기록을 합쳐 일곱 번의 연습을 짜 줘요.`],
   '/notes': [ko`모든 기록 | EasyMate`, ko`지금까지 둔 대국과 놓친 장면, 유형별 약점을 모두 봐요.`],
   '/moment': [ko`다시 보기 | EasyMate`, ko`아쉬웠던 한 수를 코치와 다시 이야기해요.`],
@@ -66,7 +70,7 @@ async function readBody(req, limit) {
 }
 // 다른 사이트가 회원의 쿠키로 요청을 보내지 못하게 한다
 function sameOrigin(req) { const o = req.headers.origin; try { return !o || new URL(o).host === req.headers.host; } catch { return false; } }
-const LIMIT = each(() => ({place: ko`이 인터넷에서 오늘 쓸 수 있는 코치 대화를 모두 썼어요. 내일 다시 만나요.`, actor: ko`오늘 쓸 수 있는 코치 대화를 모두 썼어요. 내일 다시 만나요.`, total: ko`오늘은 코치에게 온 질문이 많아서 여기까지예요. 내일 다시 만나요.`}));
+const LIMIT = each(() => ({place: ko`이 인터넷에서 오늘 쓸 수 있는 코치 대화를 모두 썼어요. 내일 다시 만나요.`, actor: ko`오늘의 무료 코치 대화 ${config.coachPerUser}번을 모두 썼어요. 내일 다시 이야기해요. 대국과 퍼즐, 엔진 설명은 계속 쓸 수 있어요.`, plus: ko`오늘 쓸 수 있는 코치 대화를 모두 썼어요. 내일 다시 만나요.`, total: ko`오늘은 코치에게 온 질문이 많아서 여기까지예요. 내일 다시 만나요.`}));
 const slow = res => json(res, 429, {error: ko`잠깐만 쉬었다가 다시 해 주세요.`});
 
 const api = {
@@ -74,7 +78,7 @@ const api = {
   'GET /api/health': async (req, res) => json(res, 200, {ok: true, db: await status()}),
   'GET /api/ready': async (req, res) => { const db = await status(); json(res, db === 'down' ? 503 : 200, {ok: db !== 'down', db}); },
   'GET /api/session': async (req, res, user, q, down) => json(res, 200, {
-    ...(down ? {degraded: true} : {}), user: auth.publicUser(user), accounts: Boolean(config.databaseUrl), googleClientId: config.databaseUrl ? config.googleClientId : '', mail: mailReady(), coach: config.coachEnabled, voice: voiceReady(),
+    ...(down ? {degraded: true} : {}), user: auth.publicUser(user), accounts: Boolean(config.databaseUrl), googleClientId: config.databaseUrl ? config.googleClientId : '', mail: mailReady(), coach: config.coachEnabled, plus: await isPlus(user), free: user ? config.coachPerUser : config.coachPerGuest, voice: voiceReady(),
     analytics: config.posthogKey ? {key: config.posthogKey, host: config.posthogHost} : null,
   }),
   'POST /api/auth/signup': async (req, res) => enter(req, res, b => auth.signup(b, mailLeft(req)), 'signup'),
@@ -99,10 +103,15 @@ const api = {
     if (!config.coachEnabled) return json(res, 503, {error: ko`AI 코치가 아직 연결되지 않았어요.`});
     const who = actor(req, user); if (!burst('coach' + who, 12)) return slow(res);
     const body = await readBody(req, 40_000), tongue = body.lang === 'ko' ? 'ko' : body.lang === 'en' ? 'en' : lang(); let prompt;
-    try { prompt = speakIn(tongue, () => buildCoach(body)); } catch { return json(res, 400, {error: ko`국면을 읽지 못했어요.`}); } // 국면과 수를 서버가 다시 검사한다
-    const over = await spend('coach', coachCaps(req, user));
+    try { prompt = speakIn(tongue, () => (body.kind === 'classic' ? buildClassic : buildCoach)(body)); } catch { return json(res, 400, {error: ko`국면을 읽지 못했어요.`}); } // 국면과 수를 서버가 다시 검사한다
+    if (prompt.key) { // 명경기의 첫 설명은 만들어 둔 것을 나눠 본다. 이 사람의 몫은 줄지 않는다
+      const old = await kept(prompt.key); if (old) return recite(old, res);
+      if (!await spend('classic', [['all', config.classicTotal, 'total']])) { const {text} = await speakIn(tongue, () => coach(prompt, res)); if (text) await keep(prompt.key, text); return; }
+    }
+    if (offTopic(prompt.messages.length > 1 ? prompt.messages.at(-1).content : String(body.turns?.at?.(-1)?.content || ''))) return recite(speakIn(tongue, backToBoard), res, {off: true});
+    const plus = await isPlus(user), caps = coachCaps(req, user, plus); let left; const over = await spend('coach', caps, n => { left = n; });
     if (over) return json(res, 429, {error: over === 'actor' && !user && config.databaseUrl ? ko`오늘 체험할 수 있는 코치 대화를 모두 썼어요. 로그인하면 더 이야기할 수 있어요.` : LIMIT[over]});
-    await speakIn(tongue, () => coach(prompt, res));
+    const {lost} = await speakIn(tongue, () => coach(prompt, res, plus ? {} : {left})); if (lost) await giveBack('coach', caps[0][0]);
   },
   'POST /api/voice': async (req, res, user) => {
     const {text} = await readBody(req, 4000), who = actor(req, user);
