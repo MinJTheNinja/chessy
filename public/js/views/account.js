@@ -17,19 +17,19 @@ const alertLine = () => p('', 'small error'), mailHint = ko`Google로 로그인�
 function mine(app, page, says) {
   let left = false; // 저장하지 못한 기록이 있다고 이미 알렸다
   const google = app.user.google;
-  const out = act(ko`로그아웃`, async () => {
+  const leave = path => async () => {
     says.textContent = '';
     const kept = await flush(); if (!page.isConnected) return;
     if (!kept && !left) { left = true; says.textContent = ko`아직 계정에 저장하지 못한 기록이 있어요. 인터넷이 연결되면 다시 로그아웃해 주세요. 지금 로그아웃하면 그 기록은 이 브라우저에서 지워져요.`; out.lastChild.textContent = ko`저장하지 않고 로그아웃`; return; }
-    try { await post('/api/auth/logout'); } catch (e) { says.textContent = e.message; return; } // 실제로 로그아웃된 뒤에만 이 브라우저의 기록을 비운다
+    try { await post(path); } catch (e) { says.textContent = e.message; return; } // 실제로 로그아웃된 뒤에만 이 브라우저의 기록을 비운다
     forget(); app.user = null; app.header(); app.go('home');
-  });
+  }, out = act(ko`로그아웃`, leave('/api/auth/logout')), all = act(ko`모든 기기에서 로그아웃`, leave('/api/auth/logout-all'), 'undo', 'quiet');
   const mail = el('input', {id: 'confirm-mail', type: 'email', className: 'field', autocomplete: 'off', aria: {label: ko`확인을 위해 이메일 쓰기`}, placeholder: app.user.email});
   const gone = el('div', {hidden: true}, p(ko`계정과 모든 학습 기록이 지워지고 되돌릴 수 없어요. 계속하려면 가입한 이메일을 써 주세요.`), mail,
     act(ko`계정 지우기`, async () => { try { await post('/api/auth/delete', {confirm: mail.value.trim()}); forget(); app.user = null; app.header(); app.go('home'); } catch (e) { says.textContent = e.message; } }, 'trash'));
-  page.append(h(1, ko`${app.user.name} 님`), p(ko`${app.user.email}${google ? ko` Google 계정으` : ko`으`}로 로그인했어요. 기록과 연습이 이 계정에 저장돼서 다른 기기에서도 이어 할 수 있어요.`),
+  add(page, h(1, ko`${app.user.name} 님`), p(ko`${app.user.email}${google ? ko` Google 계정으` : ko`으`}로 로그인했어요. 기록과 연습이 이 계정에 저장돼서 다른 기기에서도 이어 할 수 있어요.`),
     caps.coach && caps.free > 0 && p(ko`AI 코치와는 하루 ${caps.free}번까지 무료로 이야기할 수 있어요.`),
-    out, act(ko`계정을 지우고 싶어요`, () => { gone.hidden = !gone.hidden; }, 'trash', 'quiet'), gone, says);
+    out, all, act(ko`계정을 지우고 싶어요`, () => { gone.hidden = !gone.hidden; }, 'trash', 'quiet'), gone, says);
 }
 
 let joining = false, waiting = null; // waiting: 코드를 기다리는 가입 정보. 새로고침하면 사라진다

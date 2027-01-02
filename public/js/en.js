@@ -1448,4 +1448,7 @@ export default {
   "코치와 한 수씩 보는 체스 명경기 | EasyMate": "Famous Chess Games, Move by Move | EasyMate",
   "실제로 있었던 명경기를 한 수씩 넘기며, 궁금한 수에서 멈춰 왜 뒀는지 코치에게 물어봐요.": "Step through real, famous chess games, stop at any move that puzzles you and ask the coach why it was played.",
   "오늘의 무료 코치 대화 {0}번을 모두 썼어요. 내일 다시 이야기해요. 대국과 퍼즐, 엔진 설명은 계속 쓸 수 있어요.": "You've used all {0} of today's free coach chats. Let's talk again tomorrow. You can keep playing, solving puzzles and reading the engine's notes.",
+  "너무 쉬운 비밀번호예요. 다른 비밀번호로 정해 주세요.": "That password is too easy to guess. Please choose another one.",
+  "비밀번호가 여러 번 틀려서 오늘은 잠갔어요. 내일 다시 하거나 Google로 로그인해 주세요.": "Too many wrong passwords, so this login is locked for today. Try again tomorrow or sign in with Google.",
+  "모든 기기에서 로그아웃": "Log out on all devices",
 };

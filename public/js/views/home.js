@@ -125,7 +125,7 @@ const strip = app => el('section', {className: 'bring-in'}, el('div', {}, h(2, k
 
 /* 한눈에 보는 숫자 셋: 내 Elo, 자주 놓치는 것, 이해한 장면 */
 function glance(app) {
-  const H = S.me.hist.slice(-40).map(x => x.e), {shown} = insight(), top = shown.filter(w => w.n).sort((a, b) => b.n - a.n).slice(0, 3), most = Math.max(1, ...top.map(w => w.n)), L = S.notes.filter(n => n.theme && n.u !== n.best), got = L.filter(n => n.got || n.done).length;
+  const H = S.me.hist.slice(-40).map(x => Math.round(+x.e) || 0), {shown} = insight(), top = shown.filter(w => w.n).sort((a, b) => b.n - a.n).slice(0, 3), most = Math.max(1, ...top.map(w => w.n)), L = S.notes.filter(n => n.theme && n.u !== n.best), got = L.filter(n => n.got || n.done).length;
   const elo = el('button', {type: 'button', className: 'g-elo', onclick: () => app.go('plan'), aria: {label: ko`내 Elo ${S.me.elo}, 목표 ${S.me.goal || S.me.elo + 200}. 목표 바꾸기`}}, el('small', {textContent: ko`내 Elo`}), el('b', {textContent: S.me.elo}), el('span', {textContent: ko`목표 ${S.me.goal || S.me.elo + 200}`}));
   if (H.length > 2) { const lo = Math.min(...H) - 20, hi = Math.max(...H) + 20, s = el('i', {className: 'level-line'}); s.innerHTML = `<svg viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true"><path d="M${H.map((e, i) => `${(i / (H.length - 1) * 300).toFixed(1)} ${(56 - (e - lo) / (hi - lo) * 52).toFixed(1)}`).join('L')}"/></svg>`; elo.append(s); }
   return el('section', {className: 'glance'}, S.me.elo && elo,

@@ -17,7 +17,7 @@ import {importGames} from './imports.js';
 import {esc, find, page, sendFile, text} from './files.js';
 import {each, lang, ko} from '../public/js/lang.js';
 import {speakIn, tongueOf} from './lang.js';
-import {actor, address, burst, coachCaps, giveBack, place, spend, sweep} from './limits.js';
+import {actor, address, burst, coachCaps, giveBack, loginFailed, loginOpen, place, spend, sweep} from './limits.js';
 
 /* 화면 주소와 검색 결과에 보일 글 */
 const PAGES = each(() => ({
@@ -82,7 +82,11 @@ const api = {
     analytics: config.posthogKey ? {key: config.posthogKey, host: config.posthogHost} : null,
   }),
   'POST /api/auth/signup': async (req, res) => enter(req, res, b => auth.signup(b, mailLeft(req)), 'signup'),
-  'POST /api/auth/login': (req, res) => enter(req, res, auth.login),
+  'POST /api/auth/login': (req, res) => enter(req, res, async b => {
+    if (!await loginOpen(req, b.email)) throw new auth.AuthError(429, ko`비밀번호가 여러 번 틀려서 오늘은 잠갔어요. 내일 다시 하거나 Google로 로그인해 주세요.`);
+    try { return await auth.login(b); } catch (e) { if (e.status === 401) await loginFailed(req, b.email); throw e; }
+  }),
+  'POST /api/auth/logout-all': member(async (req, res, user) => { await auth.closeAll(user.id); json(res, 200, {ok: true}, {'set-cookie': auth.cookie('', req, true)}); }),
   'POST /api/auth/google': (req, res) => enter(req, res, b => auth.google(b)),
   'POST /api/auth/logout': async (req, res) => { if (config.databaseUrl) await auth.closeSession(req); json(res, 200, {ok: true}, {'set-cookie': auth.cookie('', req, true)}); },
   'POST /api/auth/delete': member(async (req, res, user) => {
@@ -92,6 +96,7 @@ const api = {
   }),
   'GET /api/progress': member(async (req, res, user) => json(res, 200, {...await auth.loadProgress(user.id), owner: user.email})),
   'PUT /api/progress': member(async (req, res, user) => {
+    if (!burst('save' + user.id, 90)) return slow(res);
     const {data, rev, owner = data?.owner} = await readBody(req, 600_000); // 새 버전 전에 열어 둔 화면은 주인을 기록 안에만 적어 보낸다
     if (!data || typeof data !== 'object' || !Number.isInteger(rev)) return json(res, 400, {error: ko`기록 형식이 맞지 않아요.`});
     // 다른 탭에서 다른 회원으로 바뀌었으면 쿠키와 기록의 주인이 다르다. 저장하지 않고, 내용도 주지 않는다
@@ -142,6 +147,7 @@ async function enter(req, res, how, kind) {
 
 const OPEN = new Set(['/api/health', '/api/ready']), FREE = new Set(['/api/session', '/api/coach', '/api/voice', '/api/import']);
 export const server = http.createServer((req, res) => speakIn(tongueOf(req, res), () => handle(req, res)));
+server.requestTimeout = 30_000; server.headersTimeout = 15_000; // 일부러 천천히 보내며 자리를 붙잡는 연결을 끊는다
 async function handle(req, res) {
   for (const [k, v] of Object.entries(SECURITY)) res.setHeader(k, v);
   try {
@@ -151,6 +157,7 @@ async function handle(req, res) {
       const f = api[`${req.method} ${p}`];
       if (!f) return json(res, 404, {error: ko`없는 주소예요.`});
       if (req.method !== 'GET' && !sameOrigin(req)) return json(res, 403, {error: ko`허용되지 않은 요청이에요.`});
+      if (!OPEN.has(p) && !burst('api' + address(req), 1500)) return slow(res); // 교실 하나가 함께 써도 넉넉하고, 쏟아지는 요청은 DB에 닿기 전에 막는다
       let user = null, down = false;
       if (!OPEN.has(p)) try { user = await auth.currentUser(req); } catch (e) { if (!FREE.has(p) || e.status !== 503) throw e; down = true; } // DB가 끊겨도 화면은 열리고, 코치는 손님으로 쓴다
       return await f(req, res, user, url.searchParams, down);

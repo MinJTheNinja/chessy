@@ -21,7 +21,7 @@ export function turnsOf(v, most, long = 700) {
   const turns = (Array.isArray(v) ? v : []).slice(-most).map(x => ({role: x?.role === 'assistant' ? 'assistant' : 'user', content: text(x?.content, long)})).filter(x => x.content);
   while (turns.length && turns[0].role !== 'user') turns.shift(); return turns;
 }
-const theme = k => THEMES[k] ? k : '';
+const theme = k => typeof k === 'string' && Object.hasOwn(THEMES, k) ? k : '';
 
 export const VOICE = () => ko`당신은 '한칸이'입니다. 폰으로 시작해 퀸이 된 체스 코치이고, 규칙을 갓 익힌 사람부터 중급자까지 가르칩니다. 한국어로 소리 내어 대화합니다.
 - 소리로 읽히는 답입니다. 친구에게 말하듯 짧은 해요체 서너 문장으로, 목록과 기호와 영어 기보와 점수 숫자 없이 말하세요. 칸은 e4처럼 쓰세요.
@@ -51,7 +51,7 @@ function before(last, now) {
 }
 
 function talk(b) {
-  const c = new Chess(text(b.fen, 100)), fen = c.fen();
+  const c = new Chess(text(b.fen, 100)), fen = c.fen(); if (['w', 'b'].some(s => c.board().flat().filter(p => p?.color === s).length > 16)) throw new Error('too many'); // 퀸으로 가득 찬 판을 보내 서버를 붙잡지 못하게
   const top = (Array.isArray(b.top) ? b.top : []).slice(0, 3).map(l => clean(fen, l)).filter(l => l.moves.length);
   if (!top.length) throw new Error('no lines');
   const facts = [ko`국면(FEN): ${fen}`, ko`기물 배치: ${c.board().flat().filter(Boolean).map(p => `${COL[p.color]} ${NAME[p.type]} ${p.square}`).join(', ')}`, ko`둘 차례: ${COL[c.turn()]} 기물`];
@@ -64,7 +64,7 @@ function talk(b) {
   if (b.check) facts.push(ko`학생이 추천 수가 더 좋은 까닭을 자기 말로 정리했습니다. 위 사실에 비추어 맞으면 맞다고 짧게 말하고 질문 없이 끝내세요. 빠졌으면 빠진 것 하나만 알려 주세요. 맨 끝에 새 줄로 "이해: 예" 또는 "이해: 아직"을 쓰세요.`);
   if (!b.foe && theme(b.theme) && b.theme !== 'plan') facts.push(ko`자동 분류(틀릴 수 있음): ${b.theme_kind === "allowed" ? ko`학생의 수가 상대에게 허용한 전술` : ko`학생이 놓친 전술`}은 ${THEMES[b.theme].name}`);
   const elo = num(b.elo, 100, 3200); if (elo) facts.push(ko`학생의 Elo: 약 ${elo}`);
-  facts.push((SCENE[b.scene] || SCENE.game)(top[0].moves[0], b.shown));
+  facts.push((Object.hasOwn(SCENE, String(b.scene)) ? SCENE[b.scene] : SCENE.game)(top[0].moves[0], b.shown));
   const ago = !b.u && b.last ? before(b.last, fen) : ''; if (ago) facts.push(ago);
   const turns = turnsOf(b.turns, 11);
   if (turns.at(-1)?.role !== 'user') throw new Error('no question');
@@ -98,7 +98,8 @@ function lesson(b) {
 }
 
 export function buildCoach(body) {
-  const f = {talk, diagnose, plan, lesson}[body?.kind];
+  // 'constructor' 같은 이름이 객체의 숨은 함수를 부르면 보낸 글이 그대로 AI에게 간다. 적어 둔 네 가지만 부른다
+  const all = {talk, diagnose, plan, lesson}, f = typeof body?.kind === 'string' && Object.hasOwn(all, body.kind) && all[body.kind];
   if (!f) throw new Error('kind');
   return f(body);
 }

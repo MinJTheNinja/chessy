@@ -7,7 +7,7 @@ import {mailReady, sendCode} from './mail.js';
 import {ko} from '../public/js/lang.js';
 
 const pbkdf2 = promisify(crypto.pbkdf2);
-const TTL = 30 * 24 * 3600 * 1000, COOKIE = 'lc_session';
+const TTL = 30 * 24 * 3600 * 1000, COOKIE = 'lc_session', DEVICES = 8;
 const sha = v => crypto.createHash('sha256').update(String(v)).digest('hex');
 
 export async function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
@@ -36,9 +36,11 @@ export async function openSession(user) {
   const token = crypto.randomBytes(24).toString('hex');
   const r = await query('INSERT INTO sessions (token_hash, user_id, expires_at) SELECT $1, id, $3 FROM users WHERE id = $2 AND password_hash IS NOT DISTINCT FROM $4', [sha(token), user.id, new Date(Date.now() + TTL), user.password_hash]);
   if (!r.rowCount) throw new AuthError(401, ko`로그인하지 못했어요. 다시 시도해 주세요.`);
+  await query('DELETE FROM sessions WHERE user_id = $1 AND token_hash NOT IN (SELECT token_hash FROM sessions WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2)', [user.id, DEVICES]); // 오래된 로그인부터 닫는다. 계정 하나를 여럿이 나눠 쓰는 것도 막는다
   return token;
 }
 export const closeSession = req => query('DELETE FROM sessions WHERE token_hash = $1', [sha(readCookie(req))]);
+export const closeAll = id => query('DELETE FROM sessions WHERE user_id = $1', [id]);
 export const publicUser = u => u && {name: u.display_name, email: u.email, google: u.auth_provider === 'google', elo: Number(u.profile?.easyElo) || null};
 
 const byEmail = async email => (await query('SELECT * FROM users WHERE LOWER(email) = LOWER($1)', [email])).rows[0];
@@ -51,6 +53,9 @@ async function insert({email, name, hash = '', provider = 'password', sub = null
 }
 
 export class AuthError extends Error { constructor(status, message) { super(message); this.status = status; } }
+// 가장 먼저 넣어 보는 비밀번호들: 흔한 낱말에 숫자만 붙인 것, 한 글자 되풀이, 차례대로 이은 숫자와 자판, 내 이메일
+const EASY = /^(?:password|passw0rd|qwerty(?:uiop)?|asdf(?:ghjkl)?|abcd?(?:efgh?)?|iloveyou|admin|welcome|letmein|chess|easymate|monkey|dragon|football|baseball)?[\d!@#.]{0,6}$|^(.)\1+$|^(?:0?123456789?0?|9?87654321?0?|1q2w3e4r(?:5t)?|qwer1234|asdf1234|1234qwer|q1w2e3r4|zxcvbnm\d{0,4}|sunshine|princess|computer|trustno1)$/i;
+const weak = (p, email) => EASY.test(p) || [email, email.split('@')[0]].includes(p.toLowerCase());
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 /* 이메일 가입은 두 번에 나눈다. code 없이 오면 여섯 자리를 메일로 보내고, 맞는 code와 함께 오면 계정을 만든다.
    may(email)은 하루에 보낼 수 있는 메일이 남았는지 확인하고, 남지 않았으면 까닭을 던진다 */
@@ -59,6 +64,7 @@ export async function signup({email, password, name, code}, may) {
   email = String(email || '').trim().toLowerCase(); password = String(password || ''); name = String(name || '').trim().slice(0, 40);
   if (!EMAIL.test(email) || email.length > 200) throw new AuthError(400, ko`이메일 주소를 확인해 주세요.`);
   if (password.length < 8 || password.length > 200) throw new AuthError(400, ko`비밀번호는 8자 이상으로 정해 주세요.`);
+  if (weak(password, email)) throw new AuthError(400, ko`너무 쉬운 비밀번호예요. 다른 비밀번호로 정해 주세요.`);
   if (code === undefined) {
     if (await byEmail(email)) throw new AuthError(409, ko`이미 가입한 이메일이에요. 로그인해 주세요.`);
     await mailCode(email, may); return null;

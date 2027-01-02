@@ -15,12 +15,17 @@ export function network(ip) {
 export const address = req => network(String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim());
 const anon = ip => crypto.createHash('sha256').update('easymate' + ip).digest('hex').slice(0, 20);
 export const place = req => anon(address(req)); // 주소는 그대로 저장하지 않는다
-export const actor = (req, user) => user ? 'u:' + user.id : 'g:' + place(req);
+/* 회원의 몫은 계정 번호가 아니라 메일 주소로 센다. 탈퇴하고 다시 가입하거나 a+1@, a+2@로 여러 번 가입해도 하루 몫은 하나다 */
+export function mailbox(email) {
+  let [name, host = ''] = String(email || '').trim().toLowerCase().split('@'); name = name.split('+')[0]; if (host === 'googlemail.com') host = 'gmail.com'; if (host === 'gmail.com') name = name.replace(/\./g, '');
+  return anon(name + '@' + host);
+}
+export const actor = (req, user) => user ? 'u:' + mailbox(user.email) : 'g:' + place(req);
 
-const windows = new Map();
+const windows = new Map(); let swept = 0;
 export function burst(key, limit, ms = 60_000) {
   const now = Date.now(), w = windows.get(key);
-  if (windows.size > 20_000) for (const [k, v] of windows) if (v.until < now) windows.delete(k);
+  if (windows.size > 20_000 && now - swept > 5000 && (swept = now)) for (const [k, v] of windows) if (v.until < now) windows.delete(k);
   if (!w || w.until < now) { windows.set(key, {n: 1, until: now + ms}); return true; }
   return ++w.n <= limit;
 }
@@ -39,12 +44,21 @@ async function add(bucket) {
     return r.rows[0].n;
   } catch (e) { console.warn('usage counted in memory:', e.message); return remember(bucket); }
 }
+/* 세지 않고 지금까지 센 수만 본다 */
+async function used(bucket) {
+  const m = memory.get(new Date().toISOString().slice(0, 10) + bucket) || 0; if (!pool) return m;
+  try { return m + ((await query('SELECT n FROM easymate_usage WHERE day = CURRENT_DATE AND bucket = $1', [bucket])).rows[0]?.n || 0); } catch { return m; }
+}
+/* 틀린 로그인만 하루 단위로 센다. 서버를 다시 켜도 이어진다. 맞는 비밀번호는 세지 않는다 */
+const wrong = (req, email) => [[`login:${mailbox(email)}:${place(req)}`, 20], ['login:at:' + place(req), 200], ['login:to:' + mailbox(email), 300]];
+export async function loginOpen(req, email) { for (const [b, most] of wrong(req, email)) if (await used(b) >= most) return false; return true; }
+export async function loginFailed(req, email) { for (const [b] of wrong(req, email)) await add(b); }
 // caps: [[이름, 한도, 넘었을 때의 까닭], ...]. 앞에서 걸리면 뒤는 세지 않는다. left는 첫 한도가 몇 번 남았는지 받는다
 export async function spend(kind, caps, left) {
   for (const [i, [bucket, limit, why]] of caps.entries()) { const n = await add(`${kind}:${bucket}`); if (n > limit) return why; if (!i) left?.(limit - n); }
   return null;
 }
-/* 답을 한 글자도 받지 못했으면 그 사람의 몫은 돌려준다 */
+/* AI에 연결하지 못해 한 글자도 받지 못했으면 그 사람의 몫은 돌려준다 */
 export async function giveBack(kind, bucket) {
   const b = `${kind}:${bucket}`, k = new Date().toISOString().slice(0, 10) + b; if (memory.get(k)) memory.set(k, memory.get(k) - 1);
   else if (pool) await query('UPDATE easymate_usage SET n = GREATEST(n - 1, 0) WHERE day = CURRENT_DATE AND bucket = $1', [b]).catch(() => {});

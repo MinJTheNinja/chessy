@@ -56,11 +56,11 @@ export async function coach({system, messages, guard}, res, more = {}) {
     if (off) { line({t: backToBoard()}); line({done: true, off: true, ...more}); return {}; }
     whole = !r.refused && !empty && !r.dropped;
     line(r.refused ? {error: 'refusal'} : empty ? {error: 'failed'} : {done: true, ...(fixed ? {fixed} : {}), ...more});
-    return {text: whole ? said.trim() : '', lost: !said.trim() && !r.refused};
+    return {text: whole ? said.trim() : ''};
   } catch (e) {
     if (gone || e instanceof Anthropic.APIUserAbortError) return {};
     if (e instanceof Anthropic.RateLimitError) line({error: 'busy'});
     else { console.warn('coach failed:', e instanceof Anthropic.APIError ? `${e.status} ${e.type || ''}` : e.message); line({error: 'failed'}); }
-    return {lost: !said.trim()};
+    return {lost: !said.trim() && !fixed}; // 걸러서 비었거나 AI가 일을 한 뒤라면 돌려주지 않는다. 일부러 틀린 말을 시켜 한도를 피하지 못하게
   } finally { res.end(); }
 }

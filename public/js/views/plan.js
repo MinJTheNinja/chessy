@@ -15,7 +15,7 @@ const NTH = [ko`첫`, ko`두`, ko`세`, ko`네`, ko`다섯`, ko`여섯`, ko`일�
 const ICON = {puzzle: 'puzzle', game: 'play', mine: 'redo', trip: 'learn', opera: 'notes', drill: 'learn'};
 
 function trend() { // 내 Elo가 걸어온 길
-  const H = S.me.hist.slice(-40); if (H.length < 3) return null; const v = H.map(x => x.e), lo = Math.min(...v) - 20, hi = Math.max(...v) + 20, pt = v.map((e, i) => `${(i / (v.length - 1) * 300).toFixed(1)} ${(56 - (e - lo) / (hi - lo) * 52).toFixed(1)}`);
+  const H = S.me.hist.slice(-40); if (H.length < 3) return null; const v = H.map(x => Math.round(+x.e) || 0), lo = Math.min(...v) - 20, hi = Math.max(...v) + 20, pt = v.map((e, i) => `${(i / (v.length - 1) * 300).toFixed(1)} ${(56 - (e - lo) / (hi - lo) * 52).toFixed(1)}`);
   const d = el('figure', {className: 'trend'}); d.innerHTML = ko`<svg viewBox="0 0 300 60" preserveAspectRatio="none" role="img" aria-label="내 Elo 변화. 처음 ${v[0]}, 지금 ${v.at(-1)}"><path d="M${pt.join('L')}"/></svg>`; d.append(el('figcaption', {textContent: ko`처음 ${v[0]}에서 시작해 지금은 ${josa(String(v.at(-1)), '이에요', '예요')}. 도움 없이 끝낸 대국마다 조금씩 바뀌어요.`})); return d;
 }
 export default app => {
