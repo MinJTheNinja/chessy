@@ -9,3 +9,8 @@ export const offTopic = t => AWAY.test(t) && ASKS.test(t) && !CHESS.test(t);
 
 export const isOff = t => /^[\s"'*[(]*OFF[\s"'*\]).]*$/.test(t);
 export const backToBoard = () => ko`그건 제가 도와드릴 수 없어요. 저는 체스 이야기만 해요. 지금 판에서 궁금한 걸 물어봐 주세요.`;
+
+/* 자신을 해치고 싶다는 말. 체스 밖의 말이라고 돌려보내지 않고, AI에게도 맡기지 않고, 정해 둔 말로 답한다 */
+const HURT = /죽고 ?싶|죽어 ?버리고 ?싶|살기 ?싫|자살(?! ?수)|자해|나를 ?해치|\b(?:kill(?:ing)? myself|end my life|want(?:ed)? to die|wanna die|hurt(?:ing)? myself|self[- ]?harm|suicid(?:e|al)(?! (?:move|chess|square)))\b/i;
+export const inNeed = t => HURT.test(t);
+export const care = () => ko`말해 줘서 고마워요. 체스보다 지금 마음이 훨씬 중요해요. 저는 AI라서 충분히 도울 수 없으니, 믿을 수 있는 어른이나 친구에게 꼭 말해 주세요. 한국에서는 자살예방 상담전화 109나 청소년상담전화 1388에 언제든 전화할 수 있어요. 지금 위험하다면 119에 전화해 주세요.`;

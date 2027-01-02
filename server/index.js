@@ -7,7 +7,7 @@ import * as auth from './auth.js';
 import {coach, recite} from './coach.js';
 import {buildClassic, keep, kept} from './classic.js';
 import {isPlus} from './plus.js';
-import {backToBoard, offTopic} from '../public/js/topic.js';
+import {backToBoard, care, inNeed, offTopic} from '../public/js/topic.js';
 import {allowed, speak, voiceReady} from './voice.js';
 import {mailReady} from './mail.js';
 import {buildCoach} from '../public/js/prompt.js';
@@ -113,7 +113,9 @@ const api = {
       const old = await kept(prompt.key); if (old) return recite(old, res);
       if (!await spend('classic', [['all', config.classicTotal, 'total']])) { const {text} = await speakIn(tongue, () => coach(prompt, res)); if (text) await keep(prompt.key, text); return; }
     }
-    if (offTopic(prompt.messages.length > 1 ? prompt.messages.at(-1).content : String(body.turns?.at?.(-1)?.content || ''))) return recite(speakIn(tongue, backToBoard), res, {off: true});
+    const last = prompt.messages.length > 1 ? prompt.messages.at(-1).content : String(body.turns?.at?.(-1)?.content || '');
+    if (inNeed(last)) return recite(speakIn(tongue, care), res, {off: true});
+    if (offTopic(last)) return recite(speakIn(tongue, backToBoard), res, {off: true});
     const plus = await isPlus(user), caps = coachCaps(req, user, plus); let left; const over = await spend('coach', caps, n => { left = n; });
     if (over) return json(res, 429, {error: over === 'actor' && !user && config.databaseUrl ? ko`오늘 체험할 수 있는 코치 대화를 모두 썼어요. 로그인하면 더 이야기할 수 있어요.` : LIMIT[over]});
     const {lost} = await speakIn(tongue, () => coach(prompt, res, plus ? {} : {left})); if (lost) await giveBack('coach', caps[0][0]);

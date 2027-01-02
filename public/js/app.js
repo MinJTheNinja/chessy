@@ -98,7 +98,7 @@ const app = {
     try {
       const r = await fetch('/api/session', {signal: AbortSignal.timeout?.(15_000)}); if (!r.ok) throw new Error('session');
       const s = await r.json(); if (my !== asked) return;
-      app.server = s; caps.coach = s.coach; caps.free = s.plus ? 0 : s.free; caps.voice = s.voice; if (!counted) { counted = true; stats.begin(s.analytics); }
+      app.server = s; caps.coach = s.coach; caps.free = s.plus ? 0 : s.free; caps.voice = s.voice; app.talk.notice(); if (!counted) { counted = true; stats.begin(s.analytics); }
       if (s.degraded) throw new Error('database');
       app.known = 'ok'; app.user = s.user; app.header();
       if (s.user) await connect(s.user); if (my !== asked) return;

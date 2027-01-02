@@ -10,7 +10,7 @@ import {stripHabit, readHabit, readGot} from './prompt.js';
 import {voice, hush, listen, canListen, askCoach, caps, host} from './voice.js';
 import {board} from './board.js';
 import {readMove, narrow, readBoard} from './moves.js';
-import {offTopic, backToBoard} from './topic.js';
+import {offTopic, backToBoard, care, inNeed} from './topic.js';
 import {ko, cap} from './lang.js';
 
 const QUIET = 14_000; // 이만큼 새 글자가 없으면 기다리지 않고 엔진 설명으로 넘어간다
@@ -52,7 +52,9 @@ export class Talk {
     this.id++; this.abort?.abort(); this.abort = null; this.deafen(); hush();
     for (const l of this.log.querySelectorAll('.thinking')) l.remove(); // 끊긴 '생각 중' 줄을 남기지 않는다
   }
-  ask(hint, on = true) { this.hint = this.input.placeholder = hint; this.bar.hidden = !on; if (on) this.fit(); }
+  ask(hint, on = true) { this.hint = this.input.placeholder = hint; this.bar.hidden = !on; if (on) { this.fit(); this.notice(); } }
+  /* 말하기 전에 AI라는 것을 알린다(인공지능기본법). 서버에 AI가 켜져 있을 때만 */
+  notice() { if (caps.coach && !this.bar.hidden && !this.log.querySelector('.ai-note')) this.log.prepend(para(ko`코치의 대화는 AI가 만들어요. 틀릴 수 있으니 판에서 확인해 보고, 이름이나 연락처는 적지 마세요.`, 'small ai-note')); }
   fit() { const t = this.input; t.style.height = 'auto'; if (t.scrollHeight) t.style.height = Math.min(t.scrollHeight, 140) + 'px'; const has = Boolean(t.value.trim()); this.go.hidden = !has; this.mic.hidden = has || !canListen(); if (!has && !canListen()) this.go.hidden = false; }
   /* 맨 아래로. 새 말이 길면 그 첫 줄이 보이는 데서 멈춘다 */
   down(line) { requestAnimationFrame(() => { const L = this.log, end = L.scrollHeight - L.clientHeight; L.scrollTop = line?.isConnected ? Math.min(end, line.offsetTop - 6) : end; }); }
@@ -102,6 +104,7 @@ export class Talk {
   /* 명경기의 수를 처음 설명해 달라고 한다. 누구에게나 같은 답이라 서버가 만들어 둔 것을 준다 */
   async explain(text) { this.you(text); this.turns = []; this.topic.first = true; await this.answer(text, this.topic, false); }
   async heard(text) {
+    if (inNeed(text)) { this.you(text); this.coach(care(), {speak: false}); return; } // 어느 화면에서든 먼저 살핀다
     if (this.guide) return this.guide(text); // 규칙을 배우는 동안에는 그 화면이 직접 알아듣는다
     if (this.hands(text)) return;
     let T = this.topic; this.you(text); if (!T) return;

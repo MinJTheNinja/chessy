@@ -7,6 +7,7 @@ export const mock = http.createServer(async (req, res) => {
   const all = JSON.stringify(body.messages);
   if (all.includes('딴말시험')) return stream(res, ['OF', 'F'], 'end_turn');
   if (all.includes('이야기할 수: 21수째')) return stream(res, ['나이트가 g7의 폰을 잡으며 체크해요. ', '킹을 구석으로 모는 수로 보여요.'], 'end_turn');
+  if (all.includes('이야기할 수: 22수째')) return stream(res, ['킹을 구석으로 모는 수로 보여요. '], 'max_tokens');
   if (all.includes('전부거짓시험')) return stream(res, ['e5의 룩이 위험해요. '], 'end_turn');
   if (all.includes('고집시험')) return stream(res, ['킹을 챙긴 건 좋아요. ', 'e5의 룩이 위험해요. '], 'end_turn');
   if (all.includes('거짓시험')) return stream(res, all.includes('확인 결과') ? ['상대는 이제 e5로 나올 거예요. ', '어떻게 답할까요?\n유형: 상대 응수'] : ['가운데를 잡은 건 ', '좋아요. d4의 나이트가 ', '위험해요. 그래서 물러나야 해요.\n유형: 계산'], 'end_turn');

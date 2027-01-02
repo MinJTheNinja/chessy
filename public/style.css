@@ -232,7 +232,7 @@ body:has(.stage:not(.setting)){height:100vh;height:var(--vh,100dvh);min-height:0
 @media(max-width:900px){.habit-ask{margin:12px 0}.spot .pips i{width:14px;height:14px}}
 @media(max-width:900px){.habit .spot-board{width:min(100%,calc(100vh - 590px),400px)}}
 .read-all{margin:36px 0 0}.read-all .main{margin-top:6px}
-.left-note{margin:8px 0 0 58px;color:var(--soft)}@media(max-width:900px){.left-note{margin-left:48px}}
+.ai-note{margin:0 0 12px;color:var(--soft);font-size:14px;line-height:1.5}.left-note{margin:8px 0 0 58px;color:var(--soft)}@media(max-width:900px){.left-note{margin-left:48px}}
 /* 3D 대국실. 판 자리는 비워 두고 뒤에 깐 장면이 그 자리에 맞춘다. 색은 늘 어두운 쪽을 쓴다 */
 body.room3d{color-scheme:dark;background:#0b0b0c;overflow:hidden}canvas.room{position:fixed;left:0;top:0;z-index:0;outline:0;cursor:grab;animation:room-in .7s ease-out}@keyframes room-in{from{opacity:0}}
 .room3d #top,.room3d main{position:relative;z-index:2}.room3d #top{background:none}.room3d main,.room3d .left,.room3d .board{pointer-events:none}.room3d .talk,.room3d .toolbar{pointer-events:auto}.room3d .board{background:none;box-shadow:none}.room3d .squares{opacity:0}.room3d .over svg{display:none}.room3d .under{text-shadow:0 1px 6px #000}

@@ -1,6 +1,6 @@
 // 켜져 있는 코치에게 대표 장면 30개를 물어보고, 답과 걸린 시간을 모아 글로 적는다. 질문마다 실제 요금이 나간다.
 //   node tools/coach-eval.mjs --url http://localhost:3000 [--lang en|ko|both] [--only free-pawn,skewer] [--out report.md]
-// 손님 한도(COACH_DAILY_GUEST)가 하루 10번이라, 로컬 서버를 COACH_DAILY_GUEST=100으로 켜고 거기에 묻는 것이 좋다.
+// 로컬 서버를 COACH_DAILY_GUEST=100 COACH_SHOW_USE=1로 켜고 거기에 묻는다. COACH_MODEL을 바꿔 켜면 모델끼리 답과 값을 견줄 수 있다.
 import {readFileSync, writeFileSync} from 'node:fs';
 import list from '../test/coach/list.mjs';
 import {buildCoach, stripHabit} from '../public/js/prompt.js';
@@ -22,5 +22,5 @@ for (const s of list.filter(s => !only || only.includes(s.id))) for (const lang 
   await new Promise(ok => setTimeout(ok, 5200)); // 1분에 12번까지만 받는다
 }
 const ok = rows.filter(r => r.end.done), mid = L => [...L].sort((a, b) => a - b)[L.length >> 1] || 0;
-writeFileSync(out, `# 코치 시험\n\n답 ${ok.length}/${rows.length}, 고쳐 말한 답 ${ok.filter(r => r.end.fixed).length}, 첫 글자까지 ${mid(ok.map(r => r.first))}ms, 끝까지 ${mid(ok.map(r => r.all))}ms (가운데 값)\n\n검사기가 보지 못하는 잘못도 있으니 아래 답을 사람이 읽고 채점한다.\n\n` + rows.map(r => `## ${r.s.id} (${r.lang})\n\n${r.s.fen}${r.s.u ? `, ${r.s.u}` : ''}\n\n> ${r.why}\n\n${r.text || `(${r.end.error})`}\n${r.end.fixed ? `\n고쳐 말함: ${r.end.fixed}번\n` : ''}`).join('\n'));
+writeFileSync(out, `# 코치 시험\n\n답 ${ok.length}/${rows.length}, 고쳐 말한 답 ${ok.filter(r => r.end.fixed).length}, 첫 글자까지 ${mid(ok.map(r => r.first))}ms, 끝까지 ${mid(ok.map(r => r.all))}ms (가운데 값), 값 모두 ${ok.reduce((n, r) => n + (r.end.use?.usd || 0), 0).toFixed(3)}달러\n\n검사기가 보지 못하는 잘못도 있으니 아래 답을 사람이 읽고 채점한다.\n\n` + rows.map(r => `## ${r.s.id} (${r.lang})\n\n${r.s.fen}${r.s.u ? `, ${r.s.u}` : ''}\n\n> ${r.why}\n\n${r.text || `(${r.end.error})`}\n${r.end.fixed ? `\n고쳐 말함: ${r.end.fixed}번\n` : ''}`).join('\n'));
 console.log(out); process.exit(0);
