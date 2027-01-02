@@ -30,15 +30,13 @@ const main = (t, f) => el('button', {type: 'button', className: 'main', textCont
 /* 아직 아무것도 하지 않은 사람. 이때는 질문 하나만 보여 준다 */
 export const fresh = () => !S.me.known && !S.plan && !S.games.length && !S.game && !S.chapter;
 
-/* 이미 쓰던 사람도 로고를 누르면 소개를 다시 볼 수 있다(/hello). 여기서 시작을 눌러도 Elo와 플랜은 그대로 둔다 */
-export const hello = app => welcome(app);
-
 let asking = false; // Elo를 고르는 두 번째 물음
 export const askElo = app => { asking = true; app.go('home'); };
-function welcome(app) {
+/* 소개. 처음 온 사람에게는 이것이 첫 화면이고, 쓰던 사람에게는 같은 주소에서 내 기록 아래에 이어진다 */
+function welcome(app, isNew = true) {
   const box = el('div', {className: 'hero-in'}), hero = el('section', {className: 'hero welcome'}, box);
   const begin = elo => { setElo(elo); makePlan(); };
-  if (asking) {
+  if (isNew && asking) {
     let v = 1000; asking = false;
     box.append(h(1, ko`지금 Elo를 알려 주세요`), p(ko`Chess.com이나 Lichess 점수를 그대로 골라도 돼요. 두면서 조금씩 맞춰져요.`), ruler({min: 400, max: 2400, value: v, label: ko`지금 내 Elo`, onchange: x => v = x}),
       main(ko`시작하기`, () => { begin(v); app.go('home'); }), act(ko`둔 대국 가져오기`, () => app.go('bring'), 'import', 'quiet'), act(ko`다시 고를게요`, () => app.render(), 'prev', 'quiet'));
@@ -46,11 +44,10 @@ function welcome(app) {
   }
   // 첫 그림: 엔진이 고른 수(d8 룩, 체크메이트)를 사람이 묻고 한칸이가 풀어 준다. 그림 속 국면은 6k1/pb3ppp/8/r7/8/8/PP3PPP/3R2K1
   hero.append(el('div', {className: 'hero-pic', aria: {role: 'group', label: ko`예시. 엔진이 고른 수를 한칸이에게 물어보는 모습`}}, bubble(ko`나`, ko`엔진은 왜 룩을 끝까지 보내래요?`, 'by-me'), bubble(ko`한칸이`, ko`킹 앞을 자기 폰들이 막고 있죠? 끝줄에서 체크하면 킹이 나갈 칸이 없어요.`, 'by-han')));
-  const isNew = fresh();
-  const trip = () => { if (isNew) begin(450); app.go('trip'); }, now = () => { if (!isNew) return app.go('play'); S.setup = {...S.setup, elo: 600}; save(); app.go('play', 'now'); }, bring = () => app.go('bring');
+  const trip = () => { begin(450); app.go('trip'); }, now = () => { S.setup = {...S.setup, elo: 600}; save(); app.go('play', 'now'); }, bring = () => app.go('bring');
   const way = (t, who, pic, f) => el('li', {}, el('button', {type: 'button', onclick: f}, el('span', {className: 'tile'}, img(pic)), el('span', {className: 'say'}, el('b', {textContent: t}), el('span', {textContent: who})), icon('next')));
   const good = (t, more) => el('li', {}, h(3, t), p(more));
-  box.append(h(1, ko`두는 이유까지 배우는 체스`), p(ko`AI\u00a0엔진이 고른 수가 왜 좋은지, 내가 둔 이유를 듣고 내 눈높이에 맞춰 설명해 줘요.`), el('div', {className: 'first'}, main(ko`1분만 둬 보기`, () => app.go('try')), act(ko`바로 한 판 두기`, now, 'play', 'quiet'), act(ko`체스가 처음이에요`, trip, 'next', 'quiet')));
+  add(box, h(isNew ? 1 : 2, ko`두는 이유까지 배우는 체스`), p(ko`AI\u00a0엔진이 고른 수가 왜 좋은지, 내가 둔 이유를 듣고 내 눈높이에 맞춰 설명해 줘요.`), isNew && el('div', {className: 'first'}, main(ko`1분만 둬 보기`, () => app.go('try')), act(ko`바로 한 판 두기`, now, 'play', 'quiet'), act(ko`체스가 처음이에요`, trip, 'next', 'quiet')));
   return [hero,
     // 엔진만 볼 때: 답은 있는데 이유가 없다
     el('section', {className: 'wide alone'}, h(2, ko`엔진은 답을 알려 줘요. 이유는 빼고요.`),
@@ -66,8 +63,8 @@ function welcome(app) {
         act(ko`내가 둔 대국으로 물어보기`, bring, 'next')))),
     el('section', {className: 'wide merits'}, h(2, ko`답보다 생각이 남도록 만들었어요`),
       el('ul', {}, good(ko`먼저 물어봐요`, ko`왜 그렇게 뒀는지 듣고, 맞게 본 것부터 짚어 줘요.`), good(ko`부를 때만 말해요`, ko`두는 동안에는 조용히 있어요. 언제 끼어들지는 내가 정해요.`), good(ko`내 실수로 연습해요`, ko`놓친 장면을 모아 뒀다가, 잊을 때쯤 다시 둬 보게 해요.`))),
-    el('section', {className: 'wide pick-start'}, h(2, ko`어디서부터 시작할까요?`),
-      el('ul', {className: 'places'}, way(ko`기물 움직이는 법부터 배우기`, ko`체스가 처음이라면`, 'wp', trip), way(ko`한 판 두면서 실력 맞추기`, ko`규칙은 안다면`, 'wn', now), way(ko`내 대국 가져와서 물어보기`, ko`이미 자주 둔다면`, 'wq', bring)))];
+    isNew && el('section', {className: 'wide pick-start'}, h(2, ko`어디서부터 시작할까요?`),
+      el('ul', {className: 'places'}, way(ko`기물 움직이는 법부터 배우기`, ko`체스가 처음이라면`, 'wp', trip), way(ko`한 판 두면서 실력 맞추기`, ko`규칙은 안다면`, 'wn', now), way(ko`내 대국 가져와서 물어보기`, ko`이미 자주 둔다면`, 'wq', bring)))].filter(Boolean);
 }
 
 /* 할 일 하나를 판과 한 문장으로 보여 준다 */
@@ -138,7 +135,7 @@ export default app => {
   if (fresh()) return welcome(app);
   const playing = S.game && !S.game.closed && S.game.mv.length > 0, page = el('div', {className: 'wide mine'});
   if (!S.plan && !S.me.known && S.game) { // 첫 대국을 두다 만 사람
-    return [el('section', {className: 'spot'}, el('div', {className: 'spot-row'}, el('div', {className: 'spot-board'}, mini(START)), el('div', {className: 'spot-side'}, el('div', {className: 'spot-in'}, h(1, ko`첫 대국을 두던 중이에요`), p(ko`이 한 판이 끝나면 실력에 맞춰 연습을 짜 줄게요.`), main(ko`이어서 두기`, () => app.go('play'))))))];
+    return [el('section', {className: 'spot'}, el('div', {className: 'spot-row'}, el('div', {className: 'spot-board'}, mini(START)), el('div', {className: 'spot-side'}, el('div', {className: 'spot-in'}, h(1, ko`첫 대국을 두던 중이에요`), p(ko`이 한 판이 끝나면 실력에 맞춰 연습을 짜 줄게요.`), main(ko`이어서 두기`, () => app.go('play')))))), ...welcome(app, false)];
   }
   // 계정에 이미 있는 플랜을 덮지 않게, 로그인 확인이 끝난 뒤에 짠다
   if (!S.plan && app.known !== 'wait') makePlan();
@@ -158,5 +155,5 @@ export default app => {
   }
   if (S.games.length || t?.k === 'trip') page.append(el('section', {className: 'recent'}, el('div', {className: 'head'}, h(2, S.games.length ? ko`최근에 둔 대국` : ko`대국을 가져오면 더 잘 보여요`), !asked && act(ko`대국 가져오기`, () => app.go('bring'), 'import', 'quiet')), S.games.length ? gameList(app, S.games.slice(0, 5)) : p(ko`Chess.com이나 Lichess에서 둔 대국을 가져와, 이해 안 되는 수를 물어볼 수 있어요.`, 'soft')));
   page.append(el('div', {className: 'line'}, (S.notes.length > 0 || S.games.length > 5) && act(ko`모든 기록 보기`, () => app.go('notes'), 'notes', 'quiet'), !first && (!focus || mine) && t && act(ko`일곱 번의 연습 모두 보기`, () => app.go('plan'), 'plan', 'quiet')));
-  return [hero, page].filter(Boolean);
+  return [hero, page, ...welcome(app, false)].filter(Boolean);
 };

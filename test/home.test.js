@@ -33,4 +33,4 @@ const CASES = {
   '습관이 보이는 사람': () => { Object.assign(S.me, {elo: 1000, goal: 1200, known: true}); S.notes = [0, 1, 2, 3].map(i => note(i)); makePlan(); },
   '유형을 모르는 옛 기록': () => { Object.assign(S.me, {elo: 1000, goal: 1200, known: true}); S.notes = [0, 1, 2, 3].map(i => note(i, {type: '옛 유형', gid: undefined, foe: undefined})); makePlan(); },
 };
-for (const [name, set] of Object.entries(CASES)) test(`첫 화면: ${name}`, () => { for (const known of ['wait', 'ok', 'fail']) assert.ok(draw(known, set).trim().length > 20); });
+for (const [name, set] of Object.entries(CASES)) test(`첫 화면: ${name}`, () => { for (const known of ['wait', 'ok', 'fail']) { const w = draw(known, set); assert.ok(w.trim().length > 20); assert.equal(w.split('엔진은 답을 알려 줘요. 이유는 빼고요.').length, 2); } }); // 소개는 누구에게나 한 번

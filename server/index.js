@@ -37,7 +37,6 @@ const PAGES = each(() => ({
   '/basics': [ko`체스 기초 마무리 연습 | EasyMate`, ko`룩 둘, 퀸, 룩 하나, 폰으로 이기는 법을 컴퓨터와 끝까지 두며 익혀요.`],
   '/bring': [ko`내 대국 가져오기 | EasyMate`, ko`Chess.com이나 Lichess에서 둔 대국을 가져와, 이해되지 않는 수를 코치와 이야기해요.`],
   '/try': [ko`1분 체스 함정 체험 | EasyMate`, ko`이 폰, 공짜일까요? 가입 없이 한 장면을 둬 보고, 내 생각 습관의 이름을 알아봐요.`],
-  '/hello': [ko`EasyMate 소개 | EasyMate`, ko`엔진은 답을 알려 줘요. EasyMate는 내가 둔 이유를 듣고, 그 수가 왜 좋은지 눈높이에 맞춰 설명해 줘요.`],
   '/about': [ko`팀과 활동 소개 | EasyMate`, ko`EasyMate를 만드는 고등학생 팀과 지금까지 해 온 활동을 소개해요.`],
   '/account': [ko`내 계정 | EasyMate`, ko`로그인하면 기록과 연습을 다른 기기에서도 이어 할 수 있어요.`],
 }));
@@ -170,6 +169,7 @@ async function handle(req, res) {
     if (p === '/sitemap.xml') return sendFile(req, res, text(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${Object.keys(PAGES).filter(x => !['/moment', '/review', '/account'].includes(x)).flatMap(x => ['', '?lang=ko'].map(q => `<url><loc>${esc(config.siteUrl + x + q)}</loc></url>`)).join('')}</urlset>\n`, '.xml'));
     const f = find(p, url.searchParams); if (f) return sendFile(req, res, ...f);
     // 옛 사이트에서 저장해 둔 주소는 가장 가까운 새 화면으로 보낸다
+    if (p === '/hello') return res.writeHead(301, {location: '/' + url.search}).end(); // 소개는 첫 화면과 하나로 합쳤다
     if (/how-to-play|advanced-tactics|tutorial/.test(p)) return res.writeHead(302, {location: '/learn'}).end();
     if (/\.\w+$/.test(p) && !p.endsWith('.html')) return res.writeHead(404).end();
     res.writeHead(302, {location: '/'}).end();

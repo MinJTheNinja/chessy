@@ -235,3 +235,5 @@ body.room3d{color-scheme:dark;background:#0b0b0c;overflow:hidden}canvas.room{pos
 .room3d #top,.room3d main{position:relative;z-index:2}.room3d #top{background:none}.room3d main,.room3d .left,.room3d .board{pointer-events:none}.room3d .talk,.room3d .toolbar{pointer-events:auto}.room3d .board{background:none;box-shadow:none}.room3d .squares{opacity:0}.room3d .over svg{display:none}.room3d .under{text-shadow:0 1px 6px #000}
 .opening .board{opacity:.55;transition:opacity .3s}
 @media(min-width:901px){.room3d::before{content:"";position:fixed;inset:0 0 0 calc(var(--talk) - 130px);background:linear-gradient(90deg,#0b0b0c00,#0b0b0cd9 130px,#0b0b0cf2);z-index:1;pointer-events:none}.room3d::after{content:"";position:fixed;left:0;bottom:0;right:0;height:150px;background:linear-gradient(#0b0b0c00,#0b0b0cb8 60%);z-index:1;pointer-events:none}}
+/* 쓰던 사람의 첫 화면에서는 소개가 내 기록 아래에 이어진다 */
+.mine+.hero{margin-top:clamp(40px,7vh,90px);min-height:min(720px,84vh)}@media(max-width:900px){.mine+.hero{min-height:0}}.welcome .hero-in>h2{font-size:clamp(30px,3.5vw,50px);line-height:1.18;margin:0 0 16px}
