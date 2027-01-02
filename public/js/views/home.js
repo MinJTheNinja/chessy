@@ -47,7 +47,7 @@ function welcome(app, isNew = true) {
   const trip = () => { begin(450); app.go('trip'); }, now = () => { S.setup = {...S.setup, elo: 600}; save(); app.go('play', 'now'); }, bring = () => app.go('bring');
   const way = (t, who, pic, f) => el('li', {}, el('button', {type: 'button', onclick: f}, el('span', {className: 'tile'}, img(pic)), el('span', {className: 'say'}, el('b', {textContent: t}), el('span', {textContent: who})), icon('next')));
   const good = (t, more) => el('li', {}, h(3, t), p(more));
-  add(box, h(isNew ? 1 : 2, ko`두는 이유까지 배우는 체스`), p(ko`AI\u00a0엔진이 고른 수가 왜 좋은지, 내가 둔 이유를 듣고 내 눈높이에 맞춰 설명해 줘요.`), isNew && el('div', {className: 'first'}, main(ko`1분만 둬 보기`, () => app.go('try')), act(ko`바로 한 판 두기`, now, 'play', 'quiet'), act(ko`체스가 처음이에요`, trip, 'next', 'quiet')));
+  add(box, h(isNew ? 1 : 2, ko`두는 이유까지 배우는 체스`), p(ko`AI\u00a0엔진이 고른 수가 왜 좋은지, 내가 둔 이유를 듣고 내 눈높이에 맞춰 설명해 줘요.`), isNew && el('div', {className: 'first'}, main(ko`1분만 둬 보기`, () => app.go('try')), act(ko`바로 한 판 두기`, now, 'play', 'quiet'), act(ko`체스가 처음이에요`, trip, 'next', 'quiet')), isNew && el('div', {className: 'have'}, el('b', {textContent: ko`이미 둔 대국이 있나요?`}), fetcher(app), p(FREE(), 'small')));
   return [hero,
     // 엔진만 볼 때: 답은 있는데 이유가 없다
     el('section', {className: 'wide alone'}, h(2, ko`엔진은 답을 알려 줘요. 이유는 빼고요.`),
@@ -118,6 +118,7 @@ function ask(app) {
   return el('section', {className: 'spot asks'}, el('div', {className: 'spot-row'}, el('div', {className: 'spot-board'}, mini(TRAP, ['f3e5'], ['e5']), bubble(ko`나`, ko`e5 폰이 공짜인데 왜 안 잡아요?`, 'by-me')),
     el('div', {className: 'spot-side'}, el('div', {className: 'spot-in'}, h(1, ko`내가 둔 대국에서 이해\u00a0안\u00a0되는 수를 물어보세요`), p(ko`Chess.com이나 Lichess에서 둔 판을 불러와 한칸이와 이야기해요.`), fetcher(app), p(FREE(), 'free')))));
 }
+// 첫 자리를 연습이나 내 장면이 쓰는 사람에게는 맨 위 한 줄로 늘 보인다
 const strip = app => el('section', {className: 'bring-in'}, el('div', {}, h(2, ko`다른 곳에서 둔 대국도 물어보세요`), p(FREE(), 'soft')), fetcher(app));
 
 /* 한눈에 보는 숫자 셋: 내 Elo, 자주 놓치는 것, 이해한 장면 */
@@ -145,7 +146,6 @@ export default app => {
   const first = t && t.k !== 'trip' && !focus && !S.games.length && !today() && !t.did; // 규칙은 알지만 아직 아무 판도 없다
   const hero = first ? ask(app) : led ? spotlight(app, own, null, H) : focus ? spotlight(app, V, mine && t) : t ? lead(app, t) : null;
   if (playing) page.append(act(ko`두던 판 이어서 두기`, () => app.go('play'), 'play'));
-  const asked = !first && t?.k !== 'trip' && !S.games.some(g => g.from); if (asked) page.append(strip(app));
   if (S.notes.length || S.games.length) add(page, h(2, title), text && p(text, 'soft'));
   page.append(glance(app));
   if (S.plan && (first || focus || !t) && !mine) { // 다음 연습 한 줄
@@ -153,7 +153,7 @@ export default app => {
     page.append(el('section', {className: 'after'}, el('div', {}, h(2, first ? ko`연습부터 해도 좋아요` : t ? ko`이어서 할 연습` : ko`일곱 번의 연습을 모두 마쳤어요`), t && p(taskText(t)), el('button', {type: 'button', className: 'steps', onclick: () => app.go('plan'), aria: {label: t ? ko`일곱 번 중 ${i + 1}번째. 모두 보기` : ko`연습 모두 보기`}}, D.map((d, j) => el('i', {className: doneDay(d) ? 'did' : j === i ? 'now' : ''})))),
       t ? main(t.did ? ko`이어서 하기` : ko`시작하기`, () => start(app, t)) : main(ko`다음 연습 짜기`, () => { makePlan(); app.render(); scrollTo(0, 0); })));
   }
-  if (S.games.length || t?.k === 'trip') page.append(el('section', {className: 'recent'}, el('div', {className: 'head'}, h(2, S.games.length ? ko`최근에 둔 대국` : ko`대국을 가져오면 더 잘 보여요`), !asked && act(ko`대국 가져오기`, () => app.go('bring'), 'import', 'quiet')), S.games.length ? gameList(app, S.games.slice(0, 5)) : p(ko`Chess.com이나 Lichess에서 둔 대국을 가져와, 이해 안 되는 수를 물어볼 수 있어요.`, 'soft')));
+  if (S.games.length) page.append(el('section', {className: 'recent'}, el('div', {className: 'head'}, h(2, ko`최근에 둔 대국`)), gameList(app, S.games.slice(0, 5))));
   page.append(el('div', {className: 'line'}, (S.notes.length > 0 || S.games.length > 5) && act(ko`모든 기록 보기`, () => app.go('notes'), 'notes', 'quiet'), !first && (!focus || mine) && t && act(ko`일곱 번의 연습 모두 보기`, () => app.go('plan'), 'plan', 'quiet')));
-  return [hero, page, ...welcome(app, false)].filter(Boolean);
+  return [!first && strip(app), hero, page, ...welcome(app, false)].filter(Boolean);
 };
