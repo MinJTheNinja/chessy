@@ -10,6 +10,7 @@ import {track, opponent} from '../plan.js';
 import {MIN, MAX} from '../strength.js';
 import {spoken} from '../moves.js';
 import review, {pick, winning, ending} from './review.js';
+import {door, sitter} from '../door.js';
 import {ko} from '../lang.js';
 
 const {uci, mv, motif} = tactics, SRC = '컴퓨터 대국', MOST = 5; // 한 판에 코치가 멈추는 횟수의 한도
@@ -65,12 +66,12 @@ function game(app) {
     talk.coach(tactics.hint?.(fen, top, threat, n) || (c.isCheck() ? ko`지금은 체크예요. 킹이 피하거나, 막거나, 공격한 기물을 잡아야 해요.` : k ? ko`이 자리에는 ${josa(themeName(k), '이', '가')} 숨어 있어요. ${josa(who, '을', '를')} 눈여겨보세요.` : ko`${josa(who, '을', '를')} 더 좋은 칸으로 옮길 수 있을까요?`));
   }, 'hint');
   const flip = tool(ko`판 돌리기`, () => { board.flip = !board.flip; board.draw(); }, 'flip');
-  const quit = tool(ko`기권`, () => { if (quit.dataset.sure) { G.quit = true; delete G.pending; save(); app.render(); } else { quit.dataset.sure = 1; talk.coach(ko`한 번 더 누르면 기권해요.`, {speak: false}); setTimeout(() => delete quit.dataset.sure, 4000); } }, 'resign');
+  const seat = door(app, {who: sitter(G.elo), high: true}), quit = tool(ko`기권`, () => { if (quit.dataset.sure) { G.quit = true; delete G.pending; save(); app.render(); } else { quit.dataset.sure = 1; talk.coach(ko`한 번 더 누르면 기권해요.`, {speak: false}); setTimeout(() => delete quit.dataset.sure, 4000); } }, 'resign');
 
   // 자주 쓰는 둘만 꺼내 두고 나머지는 접어 둔다. 접힌 것도 말로는 부를 수 있다
   flip.append(el('span', {textContent: ko`판 돌리기`})); quit.append(el('span', {textContent: ko`기권`})); let opened = false;
   const more = tool(ko`더 보기`, () => { opened = !opened; kit(); }, 'more');
-  const kit = () => { undo.hidden = hint.hidden = opened; flip.hidden = quit.hidden = !opened; more.replaceChildren(icon(opened ? 'close' : 'more')); more.setAttribute('aria-label', opened ? ko`접기` : ko`더 보기`); more.title = opened ? ko`접기` : ko`더 보기`; more.setAttribute('aria-expanded', opened); return [undo, hint, flip, quit, more]; };
+  const kit = () => { undo.hidden = hint.hidden = opened; flip.hidden = quit.hidden = !opened; more.replaceChildren(icon(opened ? 'close' : 'more')); more.setAttribute('aria-label', opened ? ko`접기` : ko`더 보기`); more.title = opened ? ko`접기` : ko`더 보기`; more.setAttribute('aria-expanded', opened); return [undo, hint, seat, flip, quit, more]; };
 
   const count = () => (G.me === 'w' ? G.mv.length + 1 : G.mv.length) >> 1; // 지금까지 내가 둔 수
   const topic = (i, m, ask) => ({fen: fens[i] ?? c.fen(), m, ply: i, gid: G.id, scene: 'game', src: SRC, ask});

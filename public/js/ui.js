@@ -37,6 +37,7 @@ const I = {
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   check: 'M4.5 12.5 10 18 19.5 6.5', close: 'M6 6l12 12M18 6 6 18', redo: 'M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.5 3.5v4h-4',
   import: 'M12 3.5v11.5M6.5 10l5.5 5.5 5.5-5.5M4 20h16', pencil: 'M4.5 19.5 5.5 15 16.5 4l3.5 3.5L9 18.5ZM14 6.5l3.5 3.5',
+  cube: 'M12 3.5 19.5 7.8v8.4L12 20.5 4.5 16.2V7.8ZM4.8 8 12 12.2 19.2 8M12 12.2v8', flat: 'M4.5 4.5h15v15h-15ZM12 4.5v15M4.5 12h15',
   talk: 'M4 5h16v11.5h-8.5L7 20.5v-4H4Z', trash: 'M4.5 6.5h15M9.5 6.5V4h5v2.5M6.5 6.5l1 14h9l1-14M10.5 10.5v6M13.5 10.5v6',
 };
 export const icon = name => { const s = el('span', {className: 'icon', aria: {hidden: 'true'}}); s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${I[name]}"/></svg>`; return s; };

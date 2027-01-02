@@ -6,6 +6,7 @@ import {drop} from './engine.js';
 import {caps, host, toggleSound} from './voice.js';
 import * as stats from './analytics.js';
 import {ko, en, change} from './lang.js';
+import {closeRoom} from './door.js';
 
 /* 화면 코드는 처음 열 때 받는다. server/index.js도 이 표와 같은 이름으로 미리 받을 파일을 고른다 */
 const FILES = {
@@ -62,7 +63,7 @@ const app = {
     const v = app.view, [file, name = 'default'] = VIEWS[v], staged = Boolean(STAGES[v]);
     if (!code[file]) { pull(file).then(() => { if (app.view === v) { app.render(); if (landing) scrollTo(0, 0); } }, () => { if (app.view === v) app.broken(); }); return; }
     const had = main.contains(document.activeElement), first = !visit++;
-    leaving?.(); leaving = null; drop(); if (v !== 'trip') code.trip?.leaveTrip(); app.board.reset(); app.talk.clear(); app.node.classList.remove('setting'); app.status(''); app.tools(); document.body.dataset.view = v;
+    leaving?.(); leaving = null; closeRoom(app); drop(); if (v !== 'trip') code.trip?.leaveTrip(); app.board.reset(); app.talk.clear(); app.node.classList.remove('setting'); app.status(''); app.tools(); document.body.dataset.view = v;
     drawing = true;
     try {
       if (staged) { if (app.node.parentNode !== main) main.replaceChildren(app.node); code[file][name](app, app.arg); if (!KEPT.includes(v)) app.arg = null; }

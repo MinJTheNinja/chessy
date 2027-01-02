@@ -10,13 +10,13 @@ import {config} from './config.js';
 import {lang} from '../public/js/lang.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../public');
-export const TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml', '.LICENSE': 'text/plain; charset=utf-8'};
+export const TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.bin': 'application/octet-stream', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml', '.LICENSE': 'text/plain; charset=utf-8'};
 const hash = b => crypto.createHash('sha1').update(b).digest('base64url').slice(0, 16);
 const FOREVER = {'cache-control': 'public, max-age=31536000, immutable'}, WEEK = {'cache-control': 'public, max-age=604800'};
 
 function ready(body, type) { // 자주 쓰는 작은 글 파일은 더 잘 줄어드는 brotli로도 만들어 둔다
   const f = {body, type, tag: `"${hash(body)}"`};
-  if (/text|json|xml|wasm|svg|javascript/.test(type)) { f.gzip = zlib.gzipSync(body, {level: 6}); if (config.production && body.length < 4e5) f.br = zlib.brotliCompressSync(body); }
+  if (/text|json|xml|wasm|svg|javascript|octet/.test(type)) { f.gzip = zlib.gzipSync(body, {level: 6}); if (config.production && body.length < 4e5) f.br = zlib.brotliCompressSync(body); }
   return f;
 }
 export const text = (s, ext) => ready(Buffer.from(s), TYPES[ext]);
@@ -44,7 +44,7 @@ export function find(p, query) {
   if (m) { const f = file(m[2]); return f && [f, versions && m[1] === (m[2].startsWith('img/') ? versions.img : versions.code) ? FOREVER : {}]; } // 배포 중에 버전이 엇갈리면 오래 두지 않는다
   if (p === '/index.html') return null;
   const f = file(p.slice(1)); if (!f) return null;
-  if (/^\/vendor\/fonts\/.+\.woff2$/.test(p) || (versions && p === '/vendor/fonts/fonts.css' && query.get('v') === versions.fonts)) return [f, FOREVER];
+  if (/^\/vendor\/(fonts\/.+\.woff2|three-\d+\.js)$/.test(p) || (versions && p === '/vendor/fonts/fonts.css' && query.get('v') === versions.fonts)) return [f, FOREVER];
   return [f, p === '/vendor/fonts/fonts.css' ? {} : /^\/(img|vendor)\//.test(p) ? WEEK : {}];
 }
 

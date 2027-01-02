@@ -6,6 +6,9 @@ Stockfish 19 (stockfish.js 19.0.2, lite single-threaded / asm)
   고치지 않은 원본 파일이며, 화면과는 UCI 메시지로만 이야기한다.
 chess.js 1.4.0
   라이선스: BSD-2-Clause. 전문은 /vendor/chess.js.LICENSE
+three.js 0.188.0
+  라이선스: MIT. 전문은 /vendor/three.LICENSE
+  3D 대국실에 쓰는 부분만 esbuild로 묶었다(목록은 tools/three-entry.js). 코드는 고치지 않았다.
 퍼즐
   Lichess 공개 퍼즐 데이터베이스(CC0): https://database.lichess.org
   번호가 em으로 시작하는 입문 문제는 EasyMate가 Stockfish로 만들고 검산했다.

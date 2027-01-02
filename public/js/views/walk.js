@@ -6,6 +6,7 @@ import {upNext} from '../reward.js';
 import {GAMES, spot} from '../archive.js';
 import {send} from '../analytics.js';
 import {ko} from '../lang.js';
+import {door} from '../door.js';
 
 const key = g => 'walk-' + g.id, at = {}; // at: 보던 자리. 다른 화면에 다녀와도 이어진다
 export const walked = g => S.drills?.[key(g)]?.ok > 0;
@@ -18,7 +19,7 @@ export default function walk(app, id) {
   const who = m => m.color === 'w' ? g.w : g.b; let k = Math.min(at[g.id] || 0, N), met = false;
   board.flip = g.win === 'b'; talk.head.append(h(1, g.name));
   const turn = d => { const to = Math.max(0, Math.min(N, k + d)); if (to !== k) show(to, d === 1); };
-  app.tools(tool(ko`이전 수`, () => turn(-1), 'prev'), tool(ko`다음 수`, () => turn(1), 'next'), tool(ko`판 돌리기`, () => { board.flip = !board.flip; board.draw(); }, 'flip'));
+  app.tools(tool(ko`이전 수`, () => turn(-1), 'prev'), tool(ko`다음 수`, () => turn(1), 'next'), tool(ko`판 돌리기`, () => { board.flip = !board.flip; board.draw(); }, 'flip'), door(app, {on: true}));
   const keys = e => { if (e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey || !['ArrowLeft', 'ArrowRight'].includes(e.key) || e.target.closest?.('textarea,input,select,.board')) return; e.preventDefault(); turn(e.key === 'ArrowRight' ? 1 : -1); };
   document.addEventListener('keydown', keys); app.leave(() => document.removeEventListener('keydown', keys));
 

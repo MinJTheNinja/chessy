@@ -31,7 +31,7 @@ export class Board {
   /* 화면 읽기 프로그램에만 들리는 말 */
   tell(text) { this.live.textContent = ''; setTimeout(() => { this.live.textContent = text; }, 60); }
   focus() { this.squares.querySelector('[tabindex="0"]')?.focus({preventScroll: true}); }
-  set(fen, last = null, animate = false) { this.trying = false; this.game = new Chess(fen); this.last = last; this.sel = null; if (animate && last) { this.slide = last; clack(last.captured); } this.draw(); }
+  set(fen, last = null, animate = false) { this.trying = false; this.game = new Chess(fen); this.last = last; this.sel = null; if (animate && last) { this.slide = last; if (!this.room || last.color === this.room.near) clack(last.captured); } this.draw(); } // 3D에서는 상대 손이 놓을 때 소리가 난다
   play(fen, m) { const c = new Chess(fen), r = c.move(uci(m)); this.set(c.fen(), r, true); return c; }
   draw() {
     const g = this.game, n = this.n, order = [...'87654321'].slice(8 - n).flatMap(r => FILES.slice(0, n).map(f => f + r)); if (this.flip) order.reverse();
@@ -53,7 +53,7 @@ export class Board {
       // 화면 읽기 프로그램의 두 번 누르기는 포인터 없이 click만 온다
       b.onclick = () => { if (performance.now() - (this.touched || -9999) > 900) this.tap(q); }; return b; });
     this.squares.replaceChildren(...[...Array(n).keys()].map(r => el('div', {className: 'row', aria: {role: 'row'}}, cells.slice(r * n, r * n + n))));
-    if (focus) this.squares.querySelector(`[data-q=${focus}]`)?.focus({preventScroll: true}); this.slide = null;
+    this.room?.sync(); if (focus) this.squares.querySelector(`[data-q=${focus}]`)?.focus({preventScroll: true}); this.slide = null;
     this.over.innerHTML = `<svg viewBox="0 ${8 - n} ${n} ${n}" aria-hidden="true">${this.arrows.map(([u, c]) => arrow(u, c, this.flip)).join('')}</svg>`;
   }
   move(q) { const from = this.squares.querySelector('[tabindex="0"]'), to = this.squares.querySelector(`[data-q=${q}]`); if (from) from.tabIndex = -1; to.tabIndex = 0; to.focus(); }
