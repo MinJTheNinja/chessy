@@ -23,7 +23,7 @@ export default app => {
     h(2, ko`정보를 맡기는 곳과 해외로 보내는 정보`), p(ko`정보를 팔거나 광고에 쓰지 않아요. 아래 회사에는 사이트를 움직이는 데 필요한 만큼만 맡기고, 그 기능을 쓸 때마다 암호화된 인터넷 연결로 보내요.`),
     el('div', {className: 'firms'},
       firm('Render', ko`싱가포르(미국 회사)`, ko`접속 주소와 사이트에서 주고받는 모든 정보`, ko`사이트 서버 운영`, ko`서버에서 처리하는 동안`, 'https://render.com/privacy'),
-      firm('Supabase', ko`확인 중(미국 회사)`, ko`계정과 학습 기록`, ko`기록 저장소 운영`, ko`계정을 지울 때까지`, 'https://supabase.com/privacy'),
+      firm('Supabase', ko`대한민국 서울(미국 회사)`, ko`계정과 학습 기록`, ko`기록 저장소 운영`, ko`계정을 지울 때까지`, 'https://supabase.com/privacy'),
       firm('Google', ko`미국`, ko`이메일 주소와 인증코드, Google 로그인 정보`, ko`Google 로그인과 인증 메일 보내기`, ko`보낸 메일은 팀 메일함에서 지울 때까지`, 'https://policies.google.com/privacy'),
       firm('Anthropic', ko`미국`, ko`코치에게 쓴 글과 판의 상황`, ko`AI 코치의 답 만들기`, ko`보통 30일 안에 지움. 규칙을 어긴 것으로 보이는 글은 더 오래 보관할 수 있음`, 'https://www.anthropic.com/legal/privacy'),
       firm('ElevenLabs', ko`미국`, ko`소리로 읽어 줄 코치의 말`, ko`코치의 목소리 만들기`, ko`그 회사의 방침에 따름`, 'https://elevenlabs.io/privacy-policy'),

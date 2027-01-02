@@ -580,7 +580,7 @@ export default {
   "접속 주소와 사이트에서 주고받는 모든 정보": "IP address and everything exchanged with the site",
   "사이트 서버 운영": "Running the site's server",
   "서버에서 처리하는 동안": "While the server processes it",
-  "확인 중(미국 회사)": "Being confirmed (US company)",
+  "대한민국 서울(미국 회사)": "Seoul, South Korea (US company)",
   "계정과 학습 기록": "Account and learning records",
   "기록 저장소 운영": "Running the database",
   "계정을 지울 때까지": "Until you delete your account",
