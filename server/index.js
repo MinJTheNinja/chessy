@@ -38,6 +38,7 @@ const PAGES = each(() => ({
   '/bring': [ko`내 대국 가져오기 | EasyMate`, ko`Chess.com이나 Lichess에서 둔 대국을 가져와, 이해되지 않는 수를 코치와 이야기해요.`],
   '/try': [ko`1분 체스 함정 체험 | EasyMate`, ko`이 폰, 공짜일까요? 가입 없이 한 장면을 둬 보고, 내 생각 습관의 이름을 알아봐요.`],
   '/about': [ko`팀과 활동 소개 | EasyMate`, ko`EasyMate를 만드는 고등학생 팀과 지금까지 해 온 활동을 소개해요.`],
+  '/privacy': [ko`개인정보처리방침 | EasyMate`, ko`EasyMate가 어떤 정보를 왜 모으고, 언제 지우는지 적었어요.`],
   '/account': [ko`내 계정 | EasyMate`, ko`로그인하면 기록과 연습을 다른 기기에서도 이어 할 수 있어요.`],
 }));
 const CSP = ["default-src 'self'", "script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client", "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style", "font-src 'self'", "img-src 'self' data: https://*.googleusercontent.com", `connect-src 'self' https://accounts.google.com/gsi/ ${config.posthogHost}`, "frame-src https://accounts.google.com/gsi/", "media-src 'self' blob:", "worker-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"].join('; ');
@@ -176,7 +177,7 @@ async function handle(req, res) {
   } catch (e) {
     const status = e.status || (e instanceof URIError || /^22P0/.test(e.code) ? 400 : 500);
     if (status >= 500 && !(e.status && e.status !== 503)) console.error('request failed:', req.method, req.url.split('?')[0], e.message);
-    if (res.headersSent) res.destroy(); else json(res, status, {error: e.say || (e.status ? e.message : ko`잠시 문제가 생겼어요. 다시 해 주세요.`)});
+    if (res.headersSent) res.destroy(); else json(res, status, {error: e.say || (e.status ? e.message : ko`잠시 문제가 생겼어요. 다시 해 주세요.`), ...(e.ask ? {ask: e.ask} : {})});
   }
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

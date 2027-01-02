@@ -1,11 +1,11 @@
 import {el, add, h, p, act} from '../ui.js';
-import {ko, lang} from '../lang.js';
+import {ko, lang, locale} from '../lang.js';
 import {caps} from '../voice.js';
 import {S, connect, flush, forget, wipe} from '../state.js';
 
 async function post(path, body = {}) {
   let r; try { r = await fetch(path, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)}); } catch { throw new Error(ko`인터넷에 연결되지 않았어요. 연결을 확인하고 다시 해 주세요.`); }
-  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || ko`잠시 문제가 생겼어요. 다시 해 주세요.`); return d;
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(d.error || ko`잠시 문제가 생겼어요. 다시 해 주세요.`), {ask: d.ask}); return d;
 }
 /* 계정과 상관없이 이 화면에 두는 것 */
 function rest(app) {
@@ -32,6 +32,26 @@ function mine(app, page, says) {
     out, all, act(ko`계정을 지우고 싶어요`, () => { gone.hidden = !gone.hidden; }, 'trash', 'quiet'), gone, says);
 }
 
+/* 태어난 해와 달. 몇 살부터 되는지는 미리 알려 주지 않고 모두에게 똑같이 묻는다 */
+function birthField() {
+  const y = new Date().getFullYear(), pick = (name, label, all) => el('select', {name, required: true, className: 'field', aria: {label}}, el('option', {value: '', textContent: label}), all.map(([v, t]) => el('option', {value: v, textContent: t})));
+  return el('fieldset', {className: 'birth'}, el('legend', {textContent: ko`태어난 때`}), pick('year', ko`해`, Array.from({length: 100}, (_, i) => [y - i, y - i])), pick('month', ko`달`, Array.from({length: 12}, (_, i) => [String(i + 1).padStart(2, '0'), new Date(2000, i, 1).toLocaleDateString(locale(), {month: 'long'})])),
+    p(ko`나이를 확인하는 데만 쓰고 저장하지 않아요.`, 'small'));
+}
+const birthOf = form => { const d = Object.fromEntries(new FormData(form)), {year, month, ...rest} = d; return {...rest, birth: `${year}-${month}`}; };
+const notice = app => el('p', {className: 'small'}, ko`가입하면 이메일과 학습 기록을 저장해요. `, el('a', {href: app.path('privacy'), textContent: ko`개인정보처리방침`, onclick: e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); app.go('privacy'); }}));
+// 나이가 안 된다고 나오면 이 창에서는 다시 묻지 않는다
+const YOUNG = 'em-young', young = () => { try { return sessionStorage.getItem(YOUNG) === '1'; } catch { return false; } };
+function youngPage(app, page) {
+  page.append(h(1, ko`계정은 만 14세부터 만들 수 있어요`), p(ko`가입하지 않아도 대국, 퍼즐, 규칙 배우기를 그대로 쓸 수 있어요. 기록은 이 브라우저에 저장돼요. 태어난 때를 잘못 골랐다면 아래 메일로 알려 주세요.`),
+    act(ko`연습하러 가기`, () => app.go('learn')), act(ko`이미 계정이 있어요`, () => { joining = false; waiting = null; asked = null; app.render(); }, 'user', 'quiet')); return [page];
+}
+/* Google로 처음 온 사람에게 태어난 때를 묻는 화면 */
+function birthPage(app, page, says, enter) {
+  const form = el('form', {onsubmit: e => { e.preventDefault(); enter('/api/auth/google', {...asked, ...birthOf(form)}); }}, birthField(), says, el('button', {className: 'main', textContent: ko`가입 마치기`}));
+  page.append(h(1, ko`하나만 더 알려 주세요`), p(ko`EasyMate에 처음 오셨네요. 태어난 때를 고르면 가입이 끝나요.`), form, notice(app), act(ko`그만두기`, () => { asked = null; app.render(); }, 'close', 'quiet')); return [page];
+}
+let asked = null; // Google 로그인은 됐지만 태어난 때를 아직 모르는 사람
 let joining = false, waiting = null; // waiting: 코드를 기다리는 가입 정보. 새로고침하면 사라진다
 export default app => {
   const page = el('div', {className: 'narrow'}), says = alertLine(); says.setAttribute('role', 'alert');
@@ -44,18 +64,24 @@ export default app => {
     says.textContent = '';
     try {
       const {user, linked, sent} = await post(path, body); if (sent) { waiting = body; app.render(); return; }
-      waiting = null; joining = false; app.user = user; await connect(user); app.header(); app.go('home');
+      waiting = null; asked = null; joining = false; app.user = user; await connect(user); app.header(); app.go('home');
       if (linked) app.flash(ko`이제 이 계정은 Google로 로그인해요. 예전 비밀번호는 더 쓰지 않아도 돼요.`);
-    } catch (e) { says.textContent = e.message + (canGoogle && path.endsWith('/login') && /비밀번호가 맞지|password/.test(e.message) ? ' ' + mailHint : ''); }
+    } catch (e) {
+      if (e.ask === 'young') { try { sessionStorage.setItem(YOUNG, '1'); } catch {} joining = true; waiting = null; asked = null; app.render(); return; }
+      if (e.ask === 'birth' && path.endsWith('/google') && !asked) { if (young()) joining = true; else asked = body; app.render(); return; }
+      says.textContent = e.message + (canGoogle && path.endsWith('/login') && /비밀번호가 맞지|password/.test(e.message) ? ' ' + mailHint : ''); }
   };
   const field = (id, label, type, auto, extra = {}) => el('label', {htmlFor: id}, el('span', {textContent: label}), el('input', {id, name: id, type, autocomplete: auto, required: true, className: 'field', ...extra}));
+  if (asked) return birthPage(app, page, says, enter);
+  if (joining && young()) return youngPage(app, page);
   if (waiting) return codePage(app, page, says, field, enter);
-  const form = el('form', {onsubmit: e => { e.preventDefault(); const d = Object.fromEntries(new FormData(form)); enter(joining ? '/api/auth/signup' : '/api/auth/login', d); }},
+  const form = el('form', {onsubmit: e => { e.preventDefault(); const d = joining ? birthOf(form) : Object.fromEntries(new FormData(form)); enter(joining ? '/api/auth/signup' : '/api/auth/login', d); }},
     joining && field('name', ko`이름`, 'text', 'nickname', {maxLength: 40}), field('email', ko`이메일`, 'email', 'email'), field('password', ko`비밀번호`, 'password', joining ? 'new-password' : 'current-password', joining ? {minLength: 8} : {}),
+    joining && birthField(),
     says, el('button', {className: 'main', textContent: joining ? ko`인증코드 받기` : ko`로그인`}));
   const g = el('div', {className: 'google'});
   page.append(h(1, joining ? ko`가입하기` : ko`로그인`), p(ko`기존 EasyMate 회원은 쓰던 계정 그대로 로그인하면 돼요.${canGoogle ? ko` Google로 한 번 들어온 계정은 다음부터도 Google로 로그인해요.` : ''}`), g, closed ? p(ko`지금은 Google로만 가입할 수 있어요.`) : form,
-    act(joining ? ko`이미 계정이 있어요` : ko`처음이에요. 가입할게요`, () => { joining = !joining; app.render(); }, 'user', 'quiet'));
+    notice(app), act(joining ? ko`이미 계정이 있어요` : ko`처음이에요. 가입할게요`, () => { joining = !joining; app.render(); }, 'user', 'quiet'));
   add(page, rest(app)); if (canGoogle) googleButton(g, app.server.googleClientId, credential => enter('/api/auth/google', {credential})); return [page];
 };
 /* 메일로 보낸 여섯 자리를 넣는 화면 */

@@ -46,21 +46,30 @@ export const publicUser = u => u && {name: u.display_name, email: u.email, googl
 const byEmail = async email => (await query('SELECT * FROM users WHERE LOWER(email) = LOWER($1)', [email])).rows[0];
 async function insert({email, name, hash = '', provider = 'password', sub = null, picture = ''}) {
   // profile은 기존 사이트가 기대하는 기본값을 채워, 옛 버전으로 되돌려도 계정이 열리게 한다
-  const profile = {displayNameSource: provider === 'google' ? 'google' : 'user', languagePair: 'English to Korean', mannerTemperature: 42.8, streak: 0, lastStreakAt: '', easyElo: 1000, weeklyEasyElo: 1000, leagueBadges: [], avatarUrl: picture, role: config.staffEmails.includes(email) ? 'staff' : 'player'};
+  const profile = {displayNameSource: provider === 'google' ? 'google' : 'user', languagePair: 'English to Korean', mannerTemperature: 42.8, streak: 0, lastStreakAt: '', easyElo: 1000, weeklyEasyElo: 1000, leagueBadges: [], avatarUrl: picture, age14: new Date().toISOString().slice(0, 10), role: config.staffEmails.includes(email) ? 'staff' : 'player'};
   const r = await query(`INSERT INTO users (id, email, password_hash, display_name, auth_provider, google_sub, profile)
     VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING RETURNING *`, ['user_' + crypto.randomBytes(8).toString('hex'), email, hash, name, provider, sub, profile]);
   return r.rows[0];
 }
 
-export class AuthError extends Error { constructor(status, message) { super(message); this.status = status; } }
+export class AuthError extends Error { constructor(status, message, ask) { super(message); this.status = status; this.ask = ask; } }
 // 가장 먼저 넣어 보는 비밀번호들: 흔한 낱말에 숫자만 붙인 것, 한 글자 되풀이, 차례대로 이은 숫자와 자판, 내 이메일
 const EASY = /^(?:password|passw0rd|qwerty(?:uiop)?|asdf(?:ghjkl)?|abcd?(?:efgh?)?|iloveyou|admin|welcome|letmein|chess|easymate|monkey|dragon|football|baseball)?[\d!@#.]{0,6}$|^(.)\1+$|^(?:0?123456789?0?|9?87654321?0?|1q2w3e4r(?:5t)?|qwer1234|asdf1234|1234qwer|q1w2e3r4|zxcvbnm\d{0,4}|sunshine|princess|computer|trustno1)$/i;
 const weak = (p, email) => EASY.test(p) || [email, email.split('@')[0]].includes(p.toLowerCase());
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+/* 만 14세부터 가입한다(개인정보 보호법 제22조의2). 태어난 해와 달은 여기서 확인만 하고 저장하지 않는다.
+   날은 묻지 않으므로 생일이 있는 달이 지나야 된다. ask는 화면이 무엇을 보여 줄지 알려 준다 */
+const AGE = 14;
+export function oldEnough(birth, now = new Date()) {
+  const [, y, m] = /^(\d{4})-(\d{2})$/.exec(String(birth ?? '')) || [], at = now.getUTCFullYear() * 12 + now.getUTCMonth(), born = y * 12 + (m - 1);
+  if (!y || m < 1 || m > 12 || born > at || at - born > 120 * 12) throw new AuthError(400, ko`태어난 해와 달을 골라 주세요. 칸이 보이지 않으면 화면을 새로고침해 주세요.`, 'birth');
+  if (at - born <= AGE * 12) throw new AuthError(403, ko`만 14세부터 가입할 수 있어요.`, 'young');
+}
 /* 이메일 가입은 두 번에 나눈다. code 없이 오면 여섯 자리를 메일로 보내고, 맞는 code와 함께 오면 계정을 만든다.
    may(email)은 하루에 보낼 수 있는 메일이 남았는지 확인하고, 남지 않았으면 까닭을 던진다 */
-export async function signup({email, password, name, code}, may) {
+export async function signup({email, password, name, code, birth}, may) {
   if (!mailReady()) throw new AuthError(503, ko`지금은 이메일로 가입할 수 없어요. Google로 시작해 주세요.`);
+  oldEnough(birth);
   email = String(email || '').trim().toLowerCase(); password = String(password || ''); name = String(name || '').trim().slice(0, 40);
   if (!EMAIL.test(email) || email.length > 200) throw new AuthError(400, ko`이메일 주소를 확인해 주세요.`);
   if (password.length < 8 || password.length > 200) throw new AuthError(400, ko`비밀번호는 8자 이상으로 정해 주세요.`);
@@ -126,15 +135,16 @@ export async function verifyGoogle(credential, keySet) {
 /* 인증코드가 생기기 전(2026년 12월)에 가입한 비밀번호 계정은 이메일 주인이 만든 것인지 알 수 없다.
    이메일 주인이 Google로 처음 들어오면 전에 정한 비밀번호와 열려 있던 로그인을 모두 무효로 한다.
    password_hash는 NOT NULL이라 옛 사이트의 Google 회원과 똑같이 빈 문자열로 둔다. 학습 기록은 그대로 남는다 */
-export async function google({credential}, keySet) {
-  const g = await verifyGoogle(credential, keySet);
-  const user = (await query('SELECT * FROM users WHERE google_sub = $1', [g.sub])).rows[0] || await byEmail(g.email) || await insert({...g, provider: 'google'}) || await byEmail(g.email);
+export async function google({credential, birth}, keySet) {
+  const g = await verifyGoogle(credential, keySet), known = (await query('SELECT * FROM users WHERE google_sub = $1', [g.sub])).rows[0] || await byEmail(g.email);
+  if (!known) oldEnough(birth); // 처음 온 사람만 묻는다
+  const user = known || await insert({...g, provider: 'google'}) || await byEmail(g.email);
   if (user.google_sub === g.sub) return user;
   if (user.google_sub) throw new AuthError(409, ko`이 이메일은 다른 Google 계정과 연결돼 있어요. 처음 연결한 Google 계정으로 로그인해 주세요.`);
   const r = await query(`WITH u AS (UPDATE users SET google_sub = $2, password_hash = '', auth_provider = 'google', updated_at = NOW()
       WHERE id = $1 AND COALESCE(google_sub, '') = '' RETURNING *), s AS (DELETE FROM sessions WHERE user_id IN (SELECT id FROM u))
     SELECT * FROM u`, [user.id, g.sub]);
-  if (!r.rows[0]) return google({credential}, keySet); // 같은 순간에 다른 창에서 먼저 연결했다
+  if (!r.rows[0]) return google({credential, birth}, keySet); // 같은 순간에 다른 창에서 먼저 연결했다
   return Object.assign(r.rows[0], {linked: Boolean(user.password_hash)});
 }
 export const remove = id => query('DELETE FROM users WHERE id = $1', [id]);
