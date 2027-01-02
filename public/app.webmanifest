@@ -1,8 +1,8 @@
 {
   "name": "EasyMate",
   "short_name": "EasyMate",
-  "description": "두는 이유까지 배우는 체스",
-  "lang": "ko",
+  "description": "Learn the why behind every chess move",
+  "lang": "en",
   "id": "/",
   "start_url": "/",
   "scope": "/",

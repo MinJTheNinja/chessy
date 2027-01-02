@@ -5,6 +5,7 @@ import {Talk} from './talk.js';
 import {drop} from './engine.js';
 import {caps, host, toggleSound} from './voice.js';
 import * as stats from './analytics.js';
+import {ko, en, change} from './lang.js';
 
 /* 화면 코드는 처음 열 때 받는다. server/index.js도 이 표와 같은 이름으로 미리 받을 파일을 고른다 */
 const FILES = {
@@ -19,9 +20,9 @@ const VIEWS = {...PAGES, ...STAGES}, code = {}, coming = {};
 const pull = file => coming[file] ??= FILES[file]().then(m => { code[file] = m; }).catch(e => { delete coming[file]; throw e; });
 
 // 자리는 넷. 첫 자리가 내 기록이고, 나머지 화면은 모두 이 넷 가운데 하나에 딸려 있다
-const MENU = [['home', '내 체스', 'notes'], ['play', '대국', 'play'], ['learn', '연습', 'puzzle'], ['archive', '명경기', 'book']], PARENT = {plan: 'home', puzzle: 'learn', trip: 'learn', opera: 'archive', replay: 'archive', basics: 'learn', notes: 'home', moment: 'home', review: 'home', bring: 'home'};
+const MENU = [['home', ko`내 체스`, 'notes'], ['play', ko`대국`, 'play'], ['learn', ko`연습`, 'puzzle'], ['archive', ko`명경기`, 'book']], PARENT = {plan: 'home', puzzle: 'learn', trip: 'learn', opera: 'archive', replay: 'archive', basics: 'learn', notes: 'home', moment: 'home', review: 'home', bring: 'home'};
 const BACK = {...PARENT, play: 'home', account: 'home', about: 'account'}; // 왼쪽 위 화살표가 가는 곳
-const TITLE = {home: 'EasyMate(이지메이트) | 두는 이유까지 배우는 체스', play: '대국', puzzle: '퍼즐', learn: '연습', trip: '한칸이와 규칙 배우기', opera: '오페라 게임', archive: '명경기 자료실', replay: '명경기 따라 두기', plan: '일곱 번의 연습', notes: '모든 기록', moment: '다시 보기', dare: '너라면 뭐 둘래?', review: '대국 되짚기', basics: '기초 마무리', bring: '내 대국 가져오기', about: '팀과 활동', hello: 'EasyMate 소개', account: '내 계정'};
+const TITLE = {home: ko`EasyMate(이지메이트) | 두는 이유까지 배우는 체스`, play: ko`대국`, puzzle: ko`퍼즐`, learn: ko`연습`, trip: ko`한칸이와 규칙 배우기`, opera: ko`오페라 게임`, archive: ko`명경기 자료실`, replay: ko`명경기 따라 두기`, plan: ko`일곱 번의 연습`, notes: ko`모든 기록`, moment: ko`다시 보기`, dare: ko`너라면 뭐 둘래?`, review: ko`대국 되짚기`, basics: ko`기초 마무리`, bring: ko`내 대국 가져오기`, about: ko`팀과 활동`, hello: ko`EasyMate 소개`, account: ko`내 계정`};
 const main = document.querySelector('#main'), top = document.querySelector('#top'), foot = document.querySelector('#foot');
 const MARK = '<svg viewBox="0 0 40 44" aria-hidden="true"><circle cx="20" cy="11" r="9.5" fill="currentColor"/><path d="M12 25h16q1 9 8 13v5H4v-5q7-4 8-13z" fill="currentColor"/><path d="M9 20.5h22v6H9zM23 25h7v11h-7z" fill="var(--mark)"/></svg>';
 
@@ -77,15 +78,15 @@ const app = {
     const to = main.querySelector('h1') || main; if (to !== main) { to.tabIndex = -1; to.style.outline = 'none'; }
     to.focus({preventScroll: true});
   },
-  broken() { landing = false; main.replaceChildren(el('div', {className: 'narrow'}, h(1, '화면을 불러오지 못했어요'), p('인터넷 연결을 확인하고 다시 불러와 주세요. 지금까지의 기록은 그대로 있어요.'), act('다시 불러오기', () => location.reload(), 'redo'))); app.header(); },
+  broken() { landing = false; main.replaceChildren(el('div', {className: 'narrow'}, h(1, ko`화면을 불러오지 못했어요`), p(ko`인터넷 연결을 확인하고 다시 불러와 주세요. 지금까지의 기록은 그대로 있어요.`), act(ko`다시 불러오기`, () => location.reload(), 'redo'))); app.header(); },
   header() {
-    const v = app.view, at = PARENT[v] || v, staged = Boolean(STAGES[v]), sub = v === 'learn' && app.arg, sound = S.sound ? '소리 끄기' : '소리 켜기', who = app.user ? `내 계정, ${app.user.name}` : '로그인';
+    const v = app.view, at = PARENT[v] || v, staged = Boolean(STAGES[v]), sub = v === 'learn' && app.arg, sound = S.sound ? ko`소리 끄기` : ko`소리 켜기`, who = app.user ? ko`내 계정, ${app.user.name}` : ko`로그인`;
     document.body.classList.toggle('focus', staged && !app.node.classList.contains('setting')); document.body.classList.toggle('fresh', v === 'home' && Boolean(code.home?.fresh()));
-    const up = sub ? 'learn' : BACK[v]; back.hidden = !up || app.node.classList.contains('setting'); if (up) { back.href = app.path(up); back.setAttribute('aria-label', `${TITLE[up] && up !== 'home' ? TITLE[up] : '내 체스'}로 돌아가기`); back.onclick = e => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); app.go(up); }; }
+    const up = sub ? 'learn' : BACK[v]; back.hidden = !up || app.node.classList.contains('setting'); if (up) { back.href = app.path(up); back.setAttribute('aria-label', ko`${TITLE[up] && up !== 'home' ? TITLE[up] : ko`내 체스`}로 돌아가기`); back.onclick = e => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); app.go(up); }; }
     snd.hidden = !document.body.classList.contains('focus'); name();
     for (const [v, a] of links) if (v === at) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     if (snd.title !== sound) { snd.title = sound; snd.setAttribute('aria-label', sound); snd.replaceChildren(icon(S.sound ? 'sound' : 'mute')); }
-    if (me.dataset.who !== who) { me.dataset.who = who; me.title = app.user ? app.user.name : '로그인'; me.setAttribute('aria-label', who); me.replaceChildren(icon('user'), app.user ? '' : el('span', {textContent: '로그인'})); }
+    if (me.dataset.who !== who) { me.dataset.who = who; me.title = app.user ? app.user.name : ko`로그인`; me.setAttribute('aria-label', who); me.replaceChildren(icon('user'), app.user ? '' : el('span', {textContent: ko`로그인`})); }
   },
   /* 누구로 로그인했는지 확인한다. 실패하면 조금 뒤에 다시 한다 */
   async hello(again = 0) {
@@ -109,19 +110,21 @@ let asked = 0, retry, counted = false;
 
 const nav = (v, t, extra = {}) => el('a', {href: app.path(v), textContent: t, ...extra, onclick: e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); app.go(v); }});
 // 로고는 소개로, 내 기록은 '내 체스'로 간다
-const brand = nav('hello', '', {className: 'brand', aria: {label: 'EasyMate 소개'}}); brand.innerHTML = MARK + '<span>easymate</span>';
+const brand = nav('hello', '', {className: 'brand', aria: {label: ko`EasyMate 소개`}}); brand.innerHTML = MARK + '<span>easymate</span>';
 const snd = el('button', {type: 'button', className: 'tool', onclick: () => { toggleSound(); app.header(); }}), me = nav('account', '', {className: 'tool'});
+// 다른 말로 바꾸는 단추. 그 말로 적어 둔다
+const tongue = el('button', {type: 'button', className: 'tool tongue', lang: en() ? 'ko' : 'en', textContent: en() ? ko`한국어` : 'English', hidden: Boolean(host.server), onclick: () => change(en() ? 'ko' : 'en')});
 const links = [...MENU.map(([v, t, i]) => { const a = nav(v, ''); a.append(icon(i), el('span', {textContent: t})); return [v, a]; }), ['account', me]];
 const back = el('a', {className: 'tool back', hidden: true}, icon('prev')), called = el('b', {className: 'called', aria: {hidden: 'true'}});
 // 휴대폰에서는 판 화면의 제목을 맨 윗줄에 보여 준다
 const name = () => { called.textContent = document.body.classList.contains('focus') ? app.talk.head.querySelector('h1')?.textContent || TITLE[app.view] : ''; };
 new MutationObserver(name).observe(app.talk.head, {childList: true, subtree: true, characterData: true});
-top.append(back, called, brand, el('nav', {aria: {label: '주 메뉴'}}, links.slice(0, -1).map(([, a]) => a)), el('div', {className: 'side'}, snd, me));
-foot.append(el('div', {}, nav('about', '팀과 활동'), el('a', {href: 'mailto:easymate.team@gmail.com', textContent: 'easymate.team@gmail.com'}), el('a', {href: 'https://www.instagram.com/easymate.official', target: '_blank', rel: 'noopener', textContent: '인스타그램'}), el('a', {href: '/vendor/README.txt', textContent: '오픈 소스 라이선스'})), p('체스 엔진 Stockfish(GPLv3), 퍼즐 Lichess 공개 데이터베이스(CC0).'));
+top.append(back, called, brand, el('nav', {aria: {label: ko`주 메뉴`}}, links.slice(0, -1).map(([, a]) => a)), el('div', {className: 'side'}, snd, tongue, me));
+foot.append(el('div', {}, nav('about', ko`팀과 활동`), el('a', {href: 'mailto:easymate.team@gmail.com', textContent: 'easymate.team@gmail.com'}), el('a', {href: 'https://www.instagram.com/easymate.official', target: '_blank', rel: 'noopener', textContent: ko`인스타그램`}), el('a', {href: '/vendor/README.txt', textContent: ko`오픈 소스 라이선스`})), p(ko`체스 엔진 Stockfish(GPLv3), 퍼즐 Lichess 공개 데이터베이스(CC0).`));
 foot.hidden = true;
 
 /* 건너뛰기 링크. 주소를 바꾸지 않고 초점만 옮긴다 */
-const skip = document.querySelector('.skip'), toBoard = el('a', {className: 'skip', href: '#board', hidden: true, textContent: '판으로 바로 가기', onclick: e => { e.preventDefault(); app.board.squares.querySelector('[tabindex="0"]')?.focus(); }});
+const skip = document.querySelector('.skip'), toBoard = el('a', {className: 'skip', href: '#board', hidden: true, textContent: ko`판으로 바로 가기`, onclick: e => { e.preventDefault(); app.board.squares.querySelector('[tabindex="0"]')?.focus(); }});
 skip?.addEventListener('click', e => { e.preventDefault(); main.focus(); }); skip?.after(toBoard);
 
 app.says = p('', 'status'); app.says.ariaLive = 'polite'; app.bar = el('div', {className: 'toolbar'});
@@ -136,8 +139,8 @@ watch(e => {
   if (e.all) { app.user = null; app.arg = null; app.header(); }
   if (e.who) app.hello();
   if (e.all || (e.game && app.view === 'play')) refresh();
-  if (e.full) app.flash('이 브라우저에 기록을 저장하지 못했어요. 창을 닫으면 새 기록이 사라질 수 있으니 저장 공간이나 시크릿 모드 설정을 확인해 주세요.');
-  if (e.unsaved) app.flash('기록을 계정에 저장하지 못하고 있어요. 이 브라우저에는 남아 있고, 연결되면 다시 저장해요.');
+  if (e.full) app.flash(ko`이 브라우저에 기록을 저장하지 못했어요. 창을 닫으면 새 기록이 사라질 수 있으니 저장 공간이나 시크릿 모드 설정을 확인해 주세요.`);
+  if (e.unsaved) app.flash(ko`기록을 계정에 저장하지 못하고 있어요. 이 브라우저에는 남아 있고, 연결되면 다시 저장해요.`);
 });
 
 app.view = app.read(); app.arg = unpack(history.state); if (host.server) Object.assign(app.server, host.server); app.header(); app.render();

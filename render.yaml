@@ -35,3 +35,5 @@ services:
         sync: false
       - key: ELEVENLABS_VOICE_ID
         sync: false
+      - key: ELEVENLABS_VOICE_ID_EN
+        sync: false

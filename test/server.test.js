@@ -10,17 +10,18 @@ import {mail, inbox, codeFor} from './mock-mail.mjs';
 const DB = process.env.TEST_DATABASE_URL || '', withDb = {skip: !DB && 'TEST_DATABASE_URL 없음'};
 await new Promise(r => mock.listen(0, r)); await new Promise(r => mail.listen(0, '127.0.0.1', r));
 Object.assign(process.env, {DATABASE_URL: DB, ANTHROPIC_API_KEY: 'test', ANTHROPIC_BASE_URL: `http://127.0.0.1:${mock.address().port}`, COACH_DAILY_GUEST: '3', MAIL_USER: 'team@test.dev', MAIL_PASSWORD: 'x y', MAIL_HOST: '127.0.0.1', MAIL_PORT: String(mail.address().port), GOOGLE_CLIENT_ID: 'client-1', SITE_URL: 'https://preview.example'});
-const {server} = await import('../server/index.js'), auth = await import('../server/auth.js'), db = await import('../server/db.js'), {buildCoach, stripHabit, readGot} = await import('../public/js/prompt.js');
+const {server} = await import('../server/index.js'), authApi = await import('../server/auth.js'), db = await import('../server/db.js'), {buildCoach: build, stripHabit, readGot} = await import('../public/js/prompt.js'), {speakIn} = await import('../server/lang.js');
+const inKo = m => Object.fromEntries(Object.entries(m).map(([k, f]) => [k, typeof f === 'function' ? (...a) => speakIn('ko', () => f(...a)) : f])), auth = inKo(authApi), {buildCoach} = inKo({buildCoach: build}); // 여기서는 한국어로 요청한다. 영어는 아래 '영어가 기본' 시험과 test/en.test.js
 let base; before(() => new Promise(r => server.listen(0, () => { base = `http://127.0.0.1:${server.address().port}`; r(); })));
 after(async () => { server.close(); server.closeAllConnections(); mock.close(); mock.closeAllConnections(); mail.close(); await db.pool?.end(); });
-const call = (method, path, body, headers = {}) => fetch(base + path, {method, redirect: 'manual', headers: {'content-type': 'application/json', 'cf-connecting-ip': 'test-' + process.pid, ...headers}, body: body && JSON.stringify(body)});
+const call = (method, path, body, headers = {}) => fetch(base + path, {method, redirect: 'manual', headers: {'content-type': 'application/json', 'cf-connecting-ip': 'test-' + process.pid, ...headers, cookie: ['lang=ko', headers.cookie].filter(Boolean).join('; ')}, body: body && JSON.stringify(body)});
 const cookieOf = r => r.headers.get('set-cookie').split(';')[0];
 // 메일로 온 코드까지 넣어 가입한다
 const join = async body => { const a = await call('POST', '/api/auth/signup', body); assert.deepEqual([a.status, await a.json()], [200, {sent: true}]); assert.equal(a.headers.get('set-cookie'), null); return call('POST', '/api/auth/signup', {...body, code: codeFor(body.email)}); };
 const FEN = new Chess().fen(), talk = (content, extra = {}) => ({kind: 'talk', fen: FEN, u: 'e2e4', grade: '좋은 수', elo: 900, top: [{cp: 30, mate: null, pv: ['e2e4', 'e7e5']}], mine: {cp: 30, mate: null, pv: ['e2e4', 'e7e5']}, turns: [{role: 'user', content}], ...extra});
 
 test('화면 주소마다 제목과 대표 주소가 들어간다', async () => {
-  const t = await (await call('GET', '/plan')).text(); assert.match(t, /<title>내 Elo로 만드는/); assert.match(t, /canonical" href="https:\/\/preview\.example\/plan"/); assert.doesNotMatch(t, /\{\{/);
+  const t = await (await call('GET', '/plan')).text(); assert.match(t, /<title>내 Elo로 만드는/); assert.match(t, /canonical" href="https:\/\/preview\.example\/plan\?lang=ko"/); assert.doesNotMatch(t, /\{\{/);
   assert.match(await (await call('GET', '/sitemap.xml')).text(), /preview\.example\/play/); assert.match(await (await call('GET', '/robots.txt')).text(), /preview\.example\/sitemap/);
   assert.equal((await call('GET', '/google0bf39d77e9bebab7.html')).status, 200);
 });
@@ -79,7 +80,7 @@ test('가입, 기록 저장, 두 기기 충돌, 로그아웃, 탈퇴', withDb, a
 test('아이디로 기보 가져오기', async () => {
   const real = globalThis.fetch, game = {rules: 'chess', pgn: '1. e4 e5', white: {username: 'Me_1', rating: 912}, black: {username: 'foe', rating: 900}, time_class: 'rapid', end_time: 1};
   globalThis.fetch = async u => { u = String(u); const j = o => new Response(JSON.stringify(o)); if (u.includes('/nobody/')) return new Response('', {status: 404}); if (u.endsWith('/archives')) return j({archives: ['https://api.chess.com/pub/player/me_1/games/2026/12']}); if (u.includes('api.chess.com')) return j({games: [game]}); return new Response(JSON.stringify({variant: 'standard', pgn: '1. d4', players: {white: {user: {id: 'foe'}, rating: 1}, black: {user: {id: 'me_1'}, rating: 1500}}, speed: 'blitz', createdAt: 1}) + '\n'); };
-  try { const {importGames} = await import('../server/imports.js'); const a = await importGames('chesscom', 'Me_1'); assert.equal(a.elo, 912); assert.equal(a.games[0].me, 'w'); const l = await importGames('lichess', 'me_1'); assert.equal(l.elo, 1500); assert.equal(l.games[0].me, 'b'); await assert.rejects(importGames('chesscom', 'nobody'), /찾지 못했/); await assert.rejects(importGames('chesscom', '../x'), /아이디는/);
+  try { const {importGames} = inKo(await import('../server/imports.js')); const a = await importGames('chesscom', 'Me_1'); assert.equal(a.elo, 912); assert.equal(a.games[0].me, 'w'); const l = await importGames('lichess', 'me_1'); assert.equal(l.elo, 1500); assert.equal(l.games[0].me, 'b'); await assert.rejects(importGames('chesscom', 'nobody'), /찾지 못했/); await assert.rejects(importGames('chesscom', '../x'), /아이디는/);
     let calls = 0; globalThis.fetch = async u => { calls++; return String(u).endsWith('/archives') ? new Response(JSON.stringify({archives: ['https://api.chess.com/pub/player/big_one/games/2026/12']})) : new Response(new ReadableStream({pull(c) { c.enqueue(new Uint8Array(1e6)); }})); };
     await assert.rejects(importGames('chesscom', 'big_one'), /너무 많아서/); await importGames('chesscom', 'me_1'); assert.equal(calls, 2); // 방금 받은 아이디는 다시 받지 않는다
   } finally { globalThis.fetch = real; }
@@ -148,7 +149,7 @@ test('친구에게 보낸 장면은 주소만으로 열리고, 카드에 이유�
   const {pack, unpack} = await import('../public/js/share.js'), fen = 'r1bqkbnr/pppp1ppp/8/4p3/2BnP3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1';
   const code = pack({fen, u: 'f3e5', why: '공짜 <b>폰</b> https://x.example/a'}); assert.deepEqual(unpack(code), {fen, u: 'f3e5', why: '공짜 <b>폰</b>'});
   for (const [f, u] of [['8/P6k/8/8/8/8/7K/8 w - - 0 1', 'a7a8n'], ['4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1', 'e5d6'], ['r3k2r/8/8/8/8/8/8/R3K2R b Kq - 0 1', 'e8c8']]) assert.deepEqual(unpack(pack({fen: f, u})), {fen: f, u, why: ''});
-  const t = await (await call('GET', '/m/' + code)).text(); assert.match(t, /“공짜 &lt;b&gt;폰&lt;\/b&gt;”/); assert.match(t, new RegExp(`og:image" content="https://preview.example/m/${code}.png"`)); assert.match(t, /noindex/); assert.doesNotMatch(t, /\{\{/);
+  const t = await (await call('GET', '/m/' + code)).text(); assert.match(t, /“공짜 &lt;b&gt;폰&lt;\/b&gt;”/); assert.match(t, new RegExp(`og:image" content="https://preview.example/m/${code}.png\\?lang=ko"`)); assert.match(t, /noindex/); assert.doesNotMatch(t, /\{\{/);
   const r = await call('GET', `/m/${code}.png`), b = Buffer.from(await r.arrayBuffer()); assert.equal(r.headers.get('content-type'), 'image/png'); assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [800, 420]);
   for (const bad of ['', 'abc', code.slice(0, 30), 'A'.repeat(60)]) assert.equal(unpack(bad), null); assert.equal((await call('GET', '/m/abc.png')).status, 404); assert.equal((await call('GET', '/m/abc')).status, 200);
   assert.doesNotMatch(await (await call('GET', '/')).text(), /noindex/);
@@ -168,4 +169,19 @@ test('이메일 가입은 메일로 받은 코드가 맞아야 끝난다', withD
   assert.equal(await auth.signup(body), null); const next = codeFor(email), made = await auth.signup({...body, code: next.slice(0, 3) + ' ' + next.slice(3)}); assert.equal(made.email, email);
   await assert.rejects(auth.signup({...body, code: next}), /만료/); await auth.remove(made.id);
   await assert.rejects(auth.signup({...body, email: 'refused' + email}), /보내지 못했어요/); assert.equal((await db.query('SELECT 1 FROM easymate_codes WHERE email = $1', ['refused' + email])).rowCount, 0);
+});
+test('영어가 기본: 처음 온 사람은 영어로, ?lang=ko나 고른 말은 한국어로 본다', async () => {
+  const open = async (p, headers = {}) => { const r = await fetch(base + p, {headers}); return [await r.text(), r.headers]; };
+  const [a, h] = await open('/', {'accept-language': 'ko-KR'}); assert.match(a, /<html lang="en">/); assert.match(a, /<title>EasyMate \| Learn the why/); assert.match(a, /canonical" href="https:\/\/preview\.example\/"/); assert.match(a, /hreflang="ko" href="https:\/\/preview\.example\/\?lang=ko"/); assert.match(a, /Skip to content/); assert.match(h.get('vary'), /cookie/); assert.equal(h.get('set-cookie'), null);
+  const [b, k] = await open('/?lang=ko'); assert.match(b, /<html lang="ko">/); assert.match(b, /이지메이트/); assert.match(k.get('set-cookie'), /^lang=ko;/);
+  assert.match((await open('/play', {cookie: 'lang=ko'}))[0], /<html lang="ko">/); assert.match((await open('/play?lang=en', {cookie: 'lang=ko'}))[0], /<html lang="en">/); assert.match((await open('/play?lang=xx'))[0], /<html lang="en">/);
+  assert.match((await open('/sitemap.xml'))[0], /play\?lang=ko/); assert.match((await open('/api/progress'))[0], /Please log in first|Accounts aren't connected/);
+});
+test('영어 카드 그림은 한국어 카드와 다르다', async () => {
+  const {card} = await import('../server/card.js'), [a, b] = await Promise.all([card(FEN), card(FEN, 'ko')]); assert.equal(a.subarray(1, 4).toString(), 'PNG'); assert.ok(!a.equals(b));
+});
+test('목소리: 사이트에 있는 영어 문장만 읽는다', async () => {
+  const {allowed} = await import('../server/voice.js'), {default: EN} = await import('../public/js/en.js'), {default: OLD} = await import('../public/js/en-archive.js');
+  for (const s of [...Object.values(EN), ...Object.values(OLD)].filter(s => s && !/[{<|_]/.test(s) && !/[가-힣]/.test(s))) assert.ok(allowed(s), s);
+  assert.ok(allowed('Knight takes the pawn on e5. What were you thinking?')); assert.ok(!allowed('Buy cryptocurrency from our newsletter')); assert.ok(!allowed('http://evil.example'));
 });

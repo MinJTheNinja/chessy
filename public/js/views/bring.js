@@ -8,6 +8,7 @@ import {uci} from '../tactics.js';
 import {host} from '../voice.js';
 import {PGN} from '../story.js';
 import {askElo} from './home.js';
+import {ko, cap, locale} from '../lang.js';
 
 /* 가져온 대국 분석: 모든 국면을 가볍게 한 번 보고, 크게 흔들린 수만 깊게 본다 */
 async function study(moves, me, alive, tell, gid) {
@@ -37,31 +38,31 @@ export default app => {
   };
   const readAll = async () => {
     if (busy) return; busy = true; let n = 0; const L = list.slice(0, 5);
-    try { for (const [i, g] of L.entries()) { const c = new Chess(); n += await study(g.mv.slice(0, 120).map(u => c.move({from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4]})), g.me, alive, x => { says.textContent = `${L.length}판 중 ${i + 1}번째 대국을 읽고 있어요. ${Math.round(x * 100)}%`; }, g.id); if (!alive()) return; } }
-    catch { if (alive()) says.textContent = '체스 엔진을 불러오지 못했어요. 새로고침해 주세요.'; busy = false; return; }
-    if (!S.me.known) setElo(L[0].my || 1000); app.go('home'); app.flash(n ? `놓친 장면 ${n}개를 기록에 적었어요.` : '크게 놓친 수를 찾지 못했어요.');
+    try { for (const [i, g] of L.entries()) { const c = new Chess(); n += await study(g.mv.slice(0, 120).map(u => c.move({from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4]})), g.me, alive, x => { says.textContent = ko`${L.length}판 중 ${i + 1}번째 대국을 읽고 있어요. ${Math.round(x * 100)}%`; }, g.id); if (!alive()) return; } }
+    catch { if (alive()) says.textContent = ko`체스 엔진을 불러오지 못했어요. 새로고침해 주세요.`; busy = false; return; }
+    if (!S.me.known) setElo(L[0].my || 1000); app.go('home'); app.flash(n ? ko`놓친 장면 ${n}개를 기록에 적었어요.` : ko`크게 놓친 수를 찾지 못했어요.`);
   };
   const show = () => {
-    if (!list.length) return shelf.replaceChildren(); const won = {1: '이김', 0: '짐'};
-    shelf.replaceChildren(h(2, '어느 판을 이야기할까요?', 'gap'), el('ul', {className: 'games'}, list.map(g => el('li', {}, el('button', {type: 'button', onclick: () => talkAbout(g)}, el('b', {textContent: won[g.score] || '비김'}), el('span', {textContent: `${g.elo ? `Elo ${g.elo} ` : ''}상대, ${g.mv.length + 1 >> 1}수`}), el('time', {textContent: new Date(g.t).toLocaleDateString('ko-KR', {month: 'long', day: 'numeric'})}), icon('next'))))),
-      list.length > 1 && act('최근 대국을 모두 읽고 약점 찾기', readAll, 'puzzle', 'quiet') || '');
+    if (!list.length) return shelf.replaceChildren(); const won = {1: ko`이김`, 0: ko`짐`};
+    shelf.replaceChildren(h(2, ko`어느 판을 이야기할까요?`, 'gap'), el('ul', {className: 'games'}, list.map(g => el('li', {}, el('button', {type: 'button', onclick: () => talkAbout(g)}, el('b', {textContent: won[g.score] || ko`비김`}), el('span', {textContent: cap(ko`${g.elo ? `Elo ${g.elo} ` : ''}상대, ${g.mv.length + 1 >> 1}수`)}), el('time', {textContent: new Date(g.t).toLocaleDateString(locale(), {month: 'long', day: 'numeric'})}), icon('next'))))),
+      list.length > 1 && act(ko`최근 대국을 모두 읽고 약점 찾기`, readAll, 'puzzle', 'quiet') || '');
   };
-  const user = el('input', {id: 'chess-id', className: 'blank', placeholder: '아이디', autocomplete: 'off', spellcheck: false, maxLength: 30, aria: {label: '체스 사이트 아이디'}});
+  const user = el('input', {id: 'chess-id', className: 'blank', placeholder: ko`아이디`, autocomplete: 'off', spellcheck: false, maxLength: 30, aria: {label: ko`체스 사이트 아이디`}});
   const load = async e => {
-    e.preventDefault(); if (busy) return; if (!user.value.trim()) return user.focus(); busy = true; says.textContent = '최근 대국을 받아 오고 있어요.';
+    e.preventDefault(); if (busy) return; if (!user.value.trim()) return user.focus(); busy = true; says.textContent = ko`최근 대국을 받아 오고 있어요.`;
     try {
       const r = await fetch(`/api/import?site=${site}&user=${encodeURIComponent(user.value.trim())}`), d = await r.json(); if (!alive()) return;
-      if (!r.ok) says.textContent = d.error; else { list = d.games.map(x => game({...x, from: site})).filter(Boolean); says.textContent = list.length ? '' : '읽을 수 있는 대국이 없었어요.'; show(); shelf.querySelector('button')?.focus({preventScroll: true}); }
-    } catch { if (alive()) says.textContent = '지금은 대국을 받아 오지 못했어요. 잠시 뒤 다시 하거나 기보를 붙여 넣어 주세요.'; }
+      if (!r.ok) says.textContent = d.error; else { list = d.games.map(x => game({...x, from: site})).filter(Boolean); says.textContent = list.length ? '' : ko`읽을 수 있는 대국이 없었어요.`; show(); shelf.querySelector('button')?.focus({preventScroll: true}); }
+    } catch { if (alive()) says.textContent = ko`지금은 대국을 받아 오지 못했어요. 잠시 뒤 다시 하거나 기보를 붙여 넣어 주세요.`; }
     busy = false;
   };
-  const ta = el('textarea', {id: 'pgn', rows: 4, placeholder: '1. e4 e5 2. Nf3 ...', aria: {label: '기보 붙여 넣기'}});
-  const read = () => { if (!ta.value.trim()) return ta.focus(); const g = game({pgn: ta.value, me: pasted, from: 'pgn'}); if (g) talkAbout(g); else says.textContent = '기보를 읽지 못했어요. PGN 전체를 붙여 넣었는지 확인해 주세요.'; };
+  const ta = el('textarea', {id: 'pgn', rows: 4, placeholder: '1. e4 e5 2. Nf3 ...', aria: {label: ko`기보 붙여 넣기`}});
+  const read = () => { if (!ta.value.trim()) return ta.focus(); const g = game({pgn: ta.value, me: pasted, from: 'pgn'}); if (g) talkAbout(g); else says.textContent = ko`기보를 읽지 못했어요. PGN 전체를 붙여 넣었는지 확인해 주세요.`; };
   const sample = () => { const c = new Chess(); app.go('review', {id: 'sample', sample: true, t: Date.now(), elo: 0, me: 'b', score: 0, mv: PGN.map(s => uci(c.move(s)))}); };
   const far = Boolean(host.server); // 미리보기에는 서버가 없어서 아이디로 받아 올 수 없다
-  const paste = el('details', {open: far}, el('summary', {textContent: '기보(PGN)를 직접 붙여 넣기'}), ta, el('p', {className: 'sentence'}, '나는 ', choice('내 기물', [['w', '흰 기물'], ['b', '검은 기물']], pasted, v => pasted = v), '이었어요. ', act('이야기하기', read, 'next', 'inline')));
+  const paste = el('details', {open: far}, el('summary', {textContent: ko`기보(PGN)를 직접 붙여 넣기`}), ta, el('p', {className: 'sentence'}, ko`나는 `, choice(ko`내 기물`, [['w', ko`흰 기물`], ['b', ko`검은 기물`]], pasted, v => pasted = v), ko`이었어요. `, act(ko`이야기하기`, read, 'next', 'inline')));
   show();
-  return [el('div', {className: 'wide notes'}, h(1, '둔 대국을 가져와 이야기해요'), p('엔진이 좋다는 수가 왜 좋은지 모르겠던 판이 있나요? 그 판을 열고, 궁금한 수만 골라 물어보세요.'),
-    el('section', {className: 'import'}, far ? p('미리보기에서는 아이디로 불러올 수 없어요. 기보를 붙여 넣거나 예시 대국으로 해 보세요.', 'small') : el('form', {className: 'sentence', onsubmit: load}, choice('체스 사이트', [['chesscom', 'Chess.com'], ['lichess', 'Lichess']], site, v => site = v), ' ', user, '님의 최근 대국을 ', el('button', {className: 'act inline'}, icon('import'), '불러올게요')), !far && p('공개된 기보만 읽어요. 비밀번호는 필요 없어요.', 'small'), says, shelf, paste),
-    el('div', {className: 'rest'}, act('예시 대국으로 해 보기', sample, 'play', 'quiet'), !S.me.known && act('대국 없이 Elo만 고르고 시작하기', () => askElo(app), 'next', 'quiet')))];
+  return [el('div', {className: 'wide notes'}, h(1, ko`둔 대국을 가져와 이야기해요`), p(ko`엔진이 좋다는 수가 왜 좋은지 모르겠던 판이 있나요? 그 판을 열고, 궁금한 수만 골라 물어보세요.`),
+    el('section', {className: 'import'}, far ? p(ko`미리보기에서는 아이디로 불러올 수 없어요. 기보를 붙여 넣거나 예시 대국으로 해 보세요.`, 'small') : el('form', {className: 'sentence', onsubmit: load}, choice(ko`체스 사이트`, [['chesscom', 'Chess.com'], ['lichess', 'Lichess']], site, v => site = v), ' ', user, ko`님의 최근 대국을 `, el('button', {className: 'act inline'}, icon('import'), ko`불러올게요`)), !far && p(ko`공개된 기보만 읽어요. 비밀번호는 필요 없어요.`, 'small'), says, shelf, paste),
+    el('div', {className: 'rest'}, act(ko`예시 대국으로 해 보기`, sample, 'play', 'quiet'), !S.me.known && act(ko`대국 없이 Elo만 고르고 시작하기`, () => askElo(app), 'next', 'quiet')))];
 };

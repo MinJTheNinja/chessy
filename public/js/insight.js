@@ -1,4 +1,5 @@
 // 기록을 한눈에 읽는 말과 그림. 첫 화면과 모든 기록 화면이 함께 쓴다.
+import {ko, en, locale} from './lang.js';
 import {S} from './state.js';
 import {weak, dueNotes} from './notes.js';
 import {themeName, practice, josa} from './words.js';
@@ -7,15 +8,16 @@ import {el} from './ui.js';
 /* 언제 있었던 일인지. 오늘, 어제, 지난 화요일, 3월 2일 */
 export function when(t) {
   const day = x => new Date(x).setHours(0, 0, 0, 0), ago = Math.round((day(Date.now()) - day(t)) / 864e5), d = new Date(t);
-  return ago < 1 ? '오늘' : ago < 2 ? '어제' : ago < 8 ? `지난 ${d.toLocaleDateString('ko-KR', {weekday: 'long'})}` : `${d.getMonth() + 1}월 ${d.getDate()}일`;
+  if (en() && ago >= 8) return d.toLocaleDateString(locale(), {month: 'short', day: 'numeric'});
+  return ago < 1 ? ko`오늘` : ago < 2 ? ko`어제` : ago < 8 ? ko`지난 ${d.toLocaleDateString(locale(), {weekday: 'long'})}` : ko`${d.getMonth() + 1}월 ${d.getDate()}일`;
 }
 
 /* 가장 눈에 띄는 약점 한 문장. 기록이 적을 때는 약점이 있다고도 없다고도 하지 않는다 */
 export function insight() {
   const W = weak(), top = W[0], seen = S.notes.filter(n => n.theme).length, has = seen > 0 && top.w > .3, few = seen < 5, name = themeName(top.k);
-  const title = has ? few ? `지금까지는 ${josa(name, '이', '가')} 눈에 띄어요` : `먼저 채울 곳은 ${josa(name, '이에요', '예요')}` : few ? '몇 판 더 두면 약점이 보여요' : '한쪽으로 몰린 약점은 없어요';
-  const count = top.missed && top.allowed ? `${top.missed}번 놓쳤고, 상대에게 ${top.allowed}번 내줬어요.` : top.missed ? `지금까지 ${top.missed}번 놓쳤어요.` : `상대에게 ${top.allowed}번 내줬어요.`;
-  const text = has ? count + (few ? ' 아직 장면이 적어서 달라질 수 있어요.' : '') : few ? '' : '조금 더 센 상대와 두면 다음에 채울 곳이 보여요.';
+  const title = has ? few ? ko`지금까지는 ${josa(name, '이', '가')} 눈에 띄어요` : ko`먼저 채울 곳은 ${josa(name, '이에요', '예요')}` : few ? ko`몇 판 더 두면 약점이 보여요` : ko`한쪽으로 몰린 약점은 없어요`;
+  const count = top.missed && top.allowed ? ko`${top.missed}번 놓쳤고, 상대에게 ${top.allowed}번 내줬어요.` : top.missed ? ko`지금까지 ${top.missed}번 놓쳤어요.` : ko`상대에게 ${top.allowed}번 내줬어요.`;
+  const text = has ? count + (few ? ko` 아직 장면이 적어서 달라질 수 있어요.` : '') : few ? '' : ko`조금 더 센 상대와 두면 다음에 채울 곳이 보여요.`;
   return {title, text, few, W, drill: has ? practice(top.k) : null, shown: W.filter(w => w.n || w.ok || w.no)};
 }
 
@@ -35,4 +37,4 @@ export function spark(g) {
   for (const k of g.keys || []) { const p = at[k >> 1]; if (p) s.append(el('i', {style: `left:${p[0] / 1.2}%;top:${p[1] * 2.5}%`})); }
   return s;
 }
-export const won = g => ({1: '이김', 0: '짐'})[g.score] || '비김';
+export const won = g => ({1: ko`이김`, 0: ko`짐`})[g.score] || ko`비김`;

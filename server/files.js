@@ -7,6 +7,7 @@ import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {config} from './config.js';
+import {lang} from '../public/js/lang.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../public');
 export const TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml', '.LICENSE': 'text/plain; charset=utf-8'};
@@ -31,7 +32,7 @@ export function file(rel) {
   return f;
 }
 export function sendFile(req, res, f, headers = {}) {
-  const h = {'content-type': f.type, etag: f.tag, 'cache-control': 'no-cache', vary: 'accept-encoding', ...headers};
+  const h = {'content-type': f.type, etag: f.tag, 'cache-control': 'no-cache', vary: f.type.startsWith('text/html') ? 'accept-encoding, cookie' : 'accept-encoding', ...headers};
   if (req.headers['if-none-match'] === f.tag) return res.writeHead(304, h).end();
   const can = req.headers['accept-encoding'] || '', how = f.br && /\bbr\b/.test(can) ? 'br' : f.gzip && /\bgzip\b/.test(can) ? 'gzip' : '', body = how ? f[how] : f.body;
   res.writeHead(200, {...h, ...(how ? {'content-encoding': how} : {}), 'content-length': body.length});
@@ -58,6 +59,10 @@ if (config.production) {
   versions.code = hash(Buffer.concat([...list('js'), 'style.css'].map(f => stamp(read(f).toString())).concat(read('vendor/chess.js'))));
   versions.fonts = hash(read('vendor/fonts/fonts.css'));
 }
+const WORDS = {
+  en: {locale: 'en_US', alt: 'Hankan the wooden pawn explains why the rook goes to the back rank', skip: 'Skip to content', trip: 'Learn the rules of chess', play: 'Play the computer', puzzle: 'Chess puzzles', archive: 'Famous games', about: 'Team and activities', script: 'Please turn on JavaScript in your browser to use this site.'},
+  ko: {locale: 'ko_KR', alt: '체스판 위에서 나무 폰 한칸이가 룩을 끝줄로 보내는 이유를 설명하는 장면', skip: '본문으로 가기', trip: '체스 규칙 배우기', play: '컴퓨터와 두기', puzzle: '체스 퍼즐', archive: '명경기', about: '팀과 활동', script: '이 사이트를 쓰려면 브라우저에서 자바스크립트를 켜 주세요.'},
+};
 const code = p => versions ? `/v/${versions.code}${p}` : p, image = p => versions ? `/v/${versions.img}${p}` : p;
 
 /* ---------- 첫 화면 HTML ---------- */
@@ -73,10 +78,10 @@ function modules(route) {
 const esc = s => s.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
 // more: 친구가 보낸 장면처럼 주소마다 글과 그림이 다른 화면. 하나씩 만들고 담아 두지 않는다
 export function page(route, title, desc, url, more) {
-  const key = 'page:' + route; if (config.production && !more && cache.has(key)) return cache.get(key);
-  let html = config.production && cache.get('shell:' + route); if (!html) { html = shell(route); if (config.production) cache.set('shell:' + route, html); }
-  if (more) html = html.replace(/<meta property="og:image.*\n/g, '').replace('<meta property="og:locale"', () => `<meta name="robots" content="noindex">\n<meta property="og:image" content="${esc(more.image)}">\n<meta property="og:image:width" content="${more.size[0]}">\n<meta property="og:image:height" content="${more.size[1]}">\n<meta property="og:locale"`);
-  html = html.replace(/\{\{(title|description|url|site)\}\}/g, (_, k) => esc({title, description: desc, url, site: config.siteUrl}[k]));
+  const key = `page:${lang()}:${route}`, shelled = `shell:${lang()}:${route}`; if (config.production && !more && cache.has(key)) return cache.get(key);
+  let html = config.production && cache.get(shelled); if (!html) { html = shell(route); if (config.production) cache.set(shelled, html); }
+  if (more) html = html.replace(/<link rel="alternate" hreflang.*\n/g, '').replace(/<meta property="og:image.*\n/g, '').replace('<meta property="og:locale"', () => `<meta name="robots" content="noindex">\n<meta property="og:image" content="${esc(more.image)}">\n<meta property="og:image:width" content="${more.size[0]}">\n<meta property="og:image:height" content="${more.size[1]}">\n<meta property="og:locale"`);
+  html = html.replace(/\{\{(title|description|url|plain|site)\}\}/g, (_, k) => esc({title, description: desc, url: lang() === 'ko' ? url + '?lang=ko' : url, plain: url, site: config.siteUrl}[k]));
   const f = text(html, '.html'); if (config.production && !more) cache.set(key, f); return f;
 }
 function shell(route) {
@@ -88,8 +93,8 @@ function shell(route) {
     ...modules(route).map(f => `<link rel="modulepreload" href="${code('/' + f)}">`),
   ].filter(Boolean);
   // 구글 검색 결과에 주소 대신 이름이 나오게 한다. 첫 화면에만 넣는다
-  if (route === '/') early.push(`<script type="application/ld+json">${JSON.stringify({'@context': 'https://schema.org', '@type': 'WebSite', name: 'EasyMate', alternateName: ['이지메이트', 'easymate.online'], url: config.siteUrl + '/', inLanguage: 'ko'}).replace(/</g, '\\u003c')}</script>`);
-  return read('index.html').toString()
+  if (route === '/') early.push(`<script type="application/ld+json">${JSON.stringify({'@context': 'https://schema.org', '@type': 'WebSite', name: 'EasyMate', alternateName: ['이지메이트', 'easymate.online'], url: config.siteUrl + '/', inLanguage: ['en', 'ko']}).replace(/</g, '\\u003c')}</script>`);
+  return read('index.html').toString().replace(/\[\[(\w+)\]\]/g, (_, k) => k === 'lang' ? lang() : WORDS[lang()][k])
     .replace('href="/style.css"', `href="${code('/style.css')}"`).replace('src="/js/app.js"', `src="${code('/js/app.js')}"`).replace('src="/js/boot.js"', `src="${code('/js/boot.js')}"`)
     .replace('href="/vendor/fonts/fonts.css"', `href="/vendor/fonts/fonts.css${versions ? '?v=' + versions.fonts : ''}"`).replace('</head>', () => `${early.join('\n')}\n</head>`);
 }

@@ -1,11 +1,14 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="[[lang]]">
 <head>
 <meta charset="utf-8">
 <title>{{title}}</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="description" content="{{description}}">
 <link rel="canonical" href="{{url}}">
+<link rel="alternate" hreflang="en" href="{{plain}}">
+<link rel="alternate" hreflang="ko" href="{{plain}}?lang=ko">
+<link rel="alternate" hreflang="x-default" href="{{plain}}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="EasyMate">
 <meta property="og:title" content="{{title}}">
@@ -14,8 +17,8 @@
 <meta property="og:image" content="{{site}}/img/share.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="체스판 위에서 나무 폰 한칸이가 룩을 끝줄로 보내는 이유를 설명하는 장면">
-<meta property="og:locale" content="ko_KR">
+<meta property="og:image:alt" content="[[alt]]">
+<meta property="og:locale" content="[[locale]]">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
@@ -27,9 +30,9 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<a class="skip" href="#main">본문으로 가기</a>
+<a class="skip" href="#main">[[skip]]</a>
 <header id="top"></header>
-<main id="main" tabindex="-1"><noscript><h1>{{title}}</h1><p>{{description}}</p><p><a href="/trip">체스 규칙 배우기</a> <a href="/play">컴퓨터와 두기</a> <a href="/puzzle">체스 퍼즐</a> <a href="/archive">명경기</a> <a href="/about">팀과 활동</a></p><p>이 사이트를 쓰려면 브라우저에서 자바스크립트를 켜 주세요.</p></noscript></main>
+<main id="main" tabindex="-1"><noscript><h1>{{title}}</h1><p>{{description}}</p><p><a href="/trip">[[trip]]</a> <a href="/play">[[play]]</a> <a href="/puzzle">[[puzzle]]</a> <a href="/archive">[[archive]]</a> <a href="/about">[[about]]</a></p><p>[[script]]</p></noscript></main>
 <footer id="foot"></footer>
 <script type="module" src="/js/app.js"></script>
 <script defer src="/js/boot.js"></script>

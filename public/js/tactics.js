@@ -1,6 +1,7 @@
 // 엔진이 찾은 수순이 어떤 전술인지 규칙으로 판별한다. 이름이 확실하지 않으면 넓은 분류('calc', 'plan')로 둔다.
 import {Chess} from '../vendor/chess.js';
 import {NAME, THEMES, josa, doing, isTactic} from './words.js';
+import {ko, en} from './lang.js';
 
 export const V = {p: 1, n: 3, b: 3, r: 5, q: 9, k: 99};
 export const mv = u => ({from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4]});
@@ -118,14 +119,15 @@ const real = (fen, l, v) => l.cp >= (material(new Chess(fen)) + v * .7) * 100 - 
 /* 수순이 끝났을 때 무엇이 남았는지. 마지막 기물이 되잡히면 말하지 않는다. seen이 false면 아직 두지 않은 수순이다 */
 export function spoils(fen, pv, seen = true) {
   const L = line(fen, pv), last = L.at(-1); if (!last || !(L.length % 2)) return '';
-  const end = new Chess(last.after); if (end.isCheckmate()) return seen ? '체크메이트로 끝났어요.' : '체크메이트로 이어져요.';
+  const end = new Chess(last.after); if (end.isCheckmate()) return seen ? ko`체크메이트로 끝났어요.` : ko`체크메이트로 이어져요.`;
   if (swap(end, last.to) > 0) return '';
   const got = [], lost = []; for (const [i, m] of L.entries()) if (m.captured) (i % 2 ? lost : got).push(m.captured);
   for (const t of [...lost]) { const i = got.indexOf(t); if (i >= 0) { got.splice(i, 1); lost.splice(lost.indexOf(t), 1); } }
-  const list = P => ['q', 'r', 'b', 'n', 'p'].filter(t => P.includes(t)).map(t => { const n = P.filter(x => x === t).length; return n > 1 ? `${NAME[t]} ${['', '', '둘', '셋', '넷'][n] || n + '개'}` : NAME[t]; }).join(', ');
-  const up = L.some((m, i) => m.promotion && i % 2 === 0) ? (seen ? '승진까지 했어요.' : '승진까지 해요.') : '', sum = P => P.reduce((s, t) => s + V[t], 0);
+  const list = P => ['q', 'r', 'b', 'n', 'p'].filter(t => P.includes(t)).map(t => { const n = P.filter(x => x === t).length; return n > 1 ? en() ? `${['', '', 'two', 'three', 'four'][n] || n} ${NAME[t]}s` : `${NAME[t]} ${['', '', ko`둘`, ko`셋`, ko`넷`][n] || n + ko`개`}` : en() ? `a ${NAME[t]}` : NAME[t]; }).join(', ');
+  const up = L.some((m, i) => m.promotion && i % 2 === 0) ? (seen ? ko`승진까지 했어요.` : ko`승진까지 해요.`) : '', sum = P => P.reduce((s, t) => s + V[t], 0);
   if (!got.length || (!up && sum(got) <= sum(lost))) return up;
-  return `${lost.length ? `${josa(list(lost), '을', '를')} 내주고 ` : ''}${josa(list(got), '을', '를')} ${seen ? '얻었어요' : '얻어요'}.${up ? ' ' + up : ''}`;
+  if (en()) return `${seen ? 'You won' : 'It wins'} ${list(got)}${lost.length ? ` for ${list(lost)}` : ''}.${up ? ' ' + up : ''}`;
+  return `${lost.length ? ko`${josa(list(lost), '을', '를')} 내주고 ` : ''}${josa(list(got), '을', '를')} ${seen ? ko`얻었어요` : ko`얻어요`}.${up ? ' ' + up : ''}`;
 }
 
 // 센티폰을 이길 가능성(0~100)으로
@@ -161,54 +163,54 @@ export function threats(fen) {
 }
 
 const SAY = { // 정답을 말하지 않고 어디를 볼지만 알려 준다
-  hanging: '지키는 기물이 없는 상대 기물이 있어요. 그냥 잡아도 되는지 살펴보세요.',
-  trade: '더 값싼 기물로 잡을 수 있는 상대 기물이 있어요. 잡고 되잡힌 뒤에 누가 남는지 세어 보세요.',
-  mate: '상대 킹을 끝낼 수 있어요. 달아날 칸이 몇 개인지 먼저 세어 보세요.',
-  backRank: '상대 킹 앞이 자기 기물로 막혀 있어요. 맨 끝줄로 들어갈 길이 있을까요?',
-  fork: '한 번에 둘을 노릴 수 있는 칸이 있어요. 기물마다 갈 수 있는 칸을 하나씩 짚어 보세요.',
-  pin: '상대 기물 하나가 뒤의 기물 때문에 움직이기 어려워요. 한 줄에 나란히 선 기물을 찾아보세요.',
-  skewer: '귀한 기물을 비키게 하면 그 뒤가 비어요. 한 줄에 나란히 선 기물을 찾아보세요.',
-  discovered: '한 기물이 비키면 뒤에 있던 기물의 길이 열려요. 누가 길을 막고 있나요?',
-  deflection: '중요한 칸을 혼자 지키는 상대 기물이 있어요. 그 기물을 다른 곳으로 끌어낼 수 있을까요?',
-  calc: '두세 수 앞까지 읽으면 이득을 볼 수 있어요. 체크와 잡기부터 차례로 따져 보세요.',
+  hanging: ko`지키는 기물이 없는 상대 기물이 있어요. 그냥 잡아도 되는지 살펴보세요.`,
+  trade: ko`더 값싼 기물로 잡을 수 있는 상대 기물이 있어요. 잡고 되잡힌 뒤에 누가 남는지 세어 보세요.`,
+  mate: ko`상대 킹을 끝낼 수 있어요. 달아날 칸이 몇 개인지 먼저 세어 보세요.`,
+  backRank: ko`상대 킹 앞이 자기 기물로 막혀 있어요. 맨 끝줄로 들어갈 길이 있을까요?`,
+  fork: ko`한 번에 둘을 노릴 수 있는 칸이 있어요. 기물마다 갈 수 있는 칸을 하나씩 짚어 보세요.`,
+  pin: ko`상대 기물 하나가 뒤의 기물 때문에 움직이기 어려워요. 한 줄에 나란히 선 기물을 찾아보세요.`,
+  skewer: ko`귀한 기물을 비키게 하면 그 뒤가 비어요. 한 줄에 나란히 선 기물을 찾아보세요.`,
+  discovered: ko`한 기물이 비키면 뒤에 있던 기물의 길이 열려요. 누가 길을 막고 있나요?`,
+  deflection: ko`중요한 칸을 혼자 지키는 상대 기물이 있어요. 그 기물을 다른 곳으로 끌어낼 수 있을까요?`,
+  calc: ko`두세 수 앞까지 읽으면 이득을 볼 수 있어요. 체크와 잡기부터 차례로 따져 보세요.`,
 };
 // m은 추천 수. 체크하는 포크일 때만 체크부터 보라고 한다
-export const nudge = (k, m) => k === 'fork' && m?.san.includes('+') ? '한 번에 둘을 노릴 수 있는 칸이 있어요. 체크가 되는 칸부터 찾아보세요.' : SAY[k] || '';
+export const nudge = (k, m) => k === 'fork' && m?.san.includes('+') ? ko`한 번에 둘을 노릴 수 있는 칸이 있어요. 체크가 되는 칸부터 찾아보세요.` : SAY[k] || '';
 function quiet(c, m) { // 급한 일이 없을 때는 할 일의 종류를 말한다
   const home = m?.color === 'w' ? '1' : '8';
-  if (!m) return '눈에 띄는 위협은 없어요. 아직 할 일이 없는 기물이 있는지 찾아보세요.';
-  if (m.san.startsWith('O-O')) return '눈에 띄는 위협은 없어요. 이럴 때 킹을 안전한 곳으로 옮겨 두면 좋아요.';
-  if ('nb'.includes(m.piece) && m.from[1] === home) return '아직 처음 자리에 있는 기물이 있어요. 가운데를 바라보는 칸으로 꺼내 보세요.';
-  if (m.piece === 'p' && 'de'.includes(m.to[0]) && '45'.includes(m.to[1])) return '가운데 네 칸을 차지하면 다른 기물이 나올 길도 열려요. 어느 폰이 갈 수 있을까요?';
-  if (m.piece === 'p') return '눈에 띄는 위협은 없어요. 폰 하나로 상대 기물이 올 칸을 막거나 내 기물의 길을 열어 보세요.';
-  if (m.piece === 'k') return '눈에 띄는 위협은 없어요. 킹이 지금 자리보다 더 도움이 될 칸이 있을까요?';
-  return '눈에 띄는 위협은 없어요. 가장 할 일이 적은 기물을 더 많은 칸이 보이는 자리로 옮겨 보세요.';
+  if (!m) return ko`눈에 띄는 위협은 없어요. 아직 할 일이 없는 기물이 있는지 찾아보세요.`;
+  if (m.san.startsWith('O-O')) return ko`눈에 띄는 위협은 없어요. 이럴 때 킹을 안전한 곳으로 옮겨 두면 좋아요.`;
+  if ('nb'.includes(m.piece) && m.from[1] === home) return ko`아직 처음 자리에 있는 기물이 있어요. 가운데를 바라보는 칸으로 꺼내 보세요.`;
+  if (m.piece === 'p' && 'de'.includes(m.to[0]) && '45'.includes(m.to[1])) return ko`가운데 네 칸을 차지하면 다른 기물이 나올 길도 열려요. 어느 폰이 갈 수 있을까요?`;
+  if (m.piece === 'p') return ko`눈에 띄는 위협은 없어요. 폰 하나로 상대 기물이 올 칸을 막거나 내 기물의 길을 열어 보세요.`;
+  if (m.piece === 'k') return ko`눈에 띄는 위협은 없어요. 킹이 지금 자리보다 더 도움이 될 칸이 있을까요?`;
+  return ko`눈에 띄는 위협은 없어요. 가장 할 일이 적은 기물을 더 많은 칸이 보이는 자리로 옮겨 보세요.`;
 }
 /* 힌트. 체크, 끝낼 수, 상대의 메이트 위협, 공격받는 기물, 전술, 자리 순으로 본다.
    lines는 analyse(fen)의 결과, threat은 내가 한 수 쉬면 상대가 둘 최선의 수순(없어도 된다) */
 export function hintFor(fen, lines = [], threat = null) {
   const c = new Chess(fen), top = lines[0], first = line(fen, top?.pv, 1)[0], me = c.turn();
-  const more = first ? (first.san.startsWith('O-O') ? '캐슬링을 할 수 있어요.' : `${first.from}에 있는 ${josa(NAME[first.piece], '을', '를')} 눈여겨보세요.`) : '';
+  const more = first ? (first.san.startsWith('O-O') ? ko`캐슬링을 할 수 있어요.` : ko`${first.from}에 있는 ${josa(NAME[first.piece], '을', '를')} 눈여겨보세요.`) : '';
   const out = (kind, text, theme = '') => ({kind, theme, text, more});
   if (c.isCheck()) {
     const k = all(c, me).find(p => p.type === 'k').square, by = c.attackers(k, other(me)), M = c.moves({verbose: true}), ways = [];
-    if (M.some(m => by.includes(m.to) && m.captured)) ways.push(['체크한 기물을 잡거나', '체크한 기물을 잡을 수 있어요']);
-    if (M.some(m => m.piece === 'k' && !by.includes(m.to))) ways.push(['킹이 피하거나', '킹이 피할 수 있어요']);
-    if (M.some(m => m.piece !== 'k' && !by.includes(m.to))) ways.push(['사이를 막거나', '사이를 막을 수 있어요']);
-    return out('check', `${by[0]}의 ${NAME[c.get(by[0]).type]} 때문에 체크예요. 지금은 ${ways.map((w, i) => w[+(i === ways.length - 1)]).join(' ')}.`);
+    if (M.some(m => by.includes(m.to) && m.captured)) ways.push([ko`체크한 기물을 잡거나`, ko`체크한 기물을 잡을 수 있어요`]);
+    if (M.some(m => m.piece === 'k' && !by.includes(m.to))) ways.push([ko`킹이 피하거나`, ko`킹이 피할 수 있어요`]);
+    if (M.some(m => m.piece !== 'k' && !by.includes(m.to))) ways.push([ko`사이를 막거나`, ko`사이를 막을 수 있어요`]);
+    return out('check', ko`${by[0]}의 ${NAME[c.get(by[0]).type]} 때문에 체크예요. 지금은 ${ways.map((w, i) => w[+(i === ways.length - 1)]).join(' ')}.`);
   }
   if (top?.mate > 0 && top.mate <= 4) { const k = motif(fen, top.pv) === 'backRank' ? 'backRank' : 'mate'; return out('mate', SAY[k], k); }
   const T = threats(fen);
-  if (T.mate) return out('threat', `상대가 다음 수에 ${T.mate.to}에서 체크메이트를 노리고 있어요. 그 칸부터 막아야 해요.`, 'mate');
+  if (T.mate) return out('threat', ko`상대가 다음 수에 ${T.mate.to}에서 체크메이트를 노리고 있어요. 그 칸부터 막아야 해요.`, 'mate');
   const good = top ? gain(fen, top.pv) : 0, worst = T.lost[0], theme = good >= 1 && real(fen, top, good) ? motif(fen, top.pv) || (good >= 2 ? 'calc' : null) : null;
   // 폰 하나쯤은 엔진도 내버려 두는 수가 있다. 그럴 때는 급한 일로 말하지 않는다
   const left = worst?.v === 1 && first ? new Chess(first.after) : null, minor = left?.get(worst.square) && swap(left, worst.square) > 0;
-  if (worst && !minor && worst.v >= good) return out('danger', `${worst.square}의 내 ${josa(NAME[worst.type], '이', '가')} 공격받고 있어요. 지키거나 옮기거나, 그보다 더 큰 것을 노릴 수 있는지 보세요.`);
+  if (worst && !minor && worst.v >= good) return out('danger', ko`${worst.square}의 내 ${josa(NAME[worst.type], '이', '가')} 공격받고 있어요. 지키거나 옮기거나, 그보다 더 큰 것을 노릴 수 있는지 보세요.`);
   // 당장 잡히는 것은 없어도 상대가 한 수로 만들 수 있는 전술
   const f = fen.split(' '); f[1] = other(me); f[3] = '-'; const foe = f.join(' ');
   const cost = threat ? gain(foe, threat.pv) : 0, trap = threat?.mate > 0 && threat.mate <= 3 ? 'mate' : cost >= 2 && real(foe, threat, cost) ? motif(foe, threat.pv) : null;
-  if (trap === 'mate') return out('threat', `상대가 ${threat.mate}수 안에 끝낼 길을 보고 있어요. 내 킹 둘레의 빈 칸부터 살펴보세요.`, trap);
-  if (trap && cost > good) return out('threat', `상대가 다음에 ${isTactic(trap) ? `${josa(THEMES[trap].name, '으로', '로')} ` : ''}기물을 얻으려고 해요. 상대가 지금 둔다면 어디에 둘까요?`, trap);
+  if (trap === 'mate') return out('threat', ko`상대가 ${threat.mate}수 안에 끝낼 길을 보고 있어요. 내 킹 둘레의 빈 칸부터 살펴보세요.`, trap);
+  if (trap && cost > good) return out('threat', ko`상대가 다음에 ${isTactic(trap) ? en() ? ` with a ${THEMES[trap].name.toLowerCase()}` : `${josa(THEMES[trap].name, '으로', '로')} ` : ''}기물을 얻으려고 해요. 상대가 지금 둔다면 어디에 둘까요?`, trap);
   if (theme) return out('tactic', nudge(theme, first), theme);
   return out('plan', quiet(c, first), 'plan');
 }
@@ -216,5 +218,5 @@ export function hintFor(fen, lines = [], threat = null) {
 export function hint(fen, lines, threat = null, step = 0) {
   const H = hintFor(fen, lines, threat); if (!step || !H.more) return H.text;
   if (step < 2) return H.more;
-  const m = line(fen, lines[0].pv, 1)[0]; return `추천 수는 ${josa(doing(m), '이에요', '예요')}. 이 수로 무엇이 달라지는지 생각해 보고 두세요.`;
+  const m = line(fen, lines[0].pv, 1)[0]; return ko`추천 수는 ${josa(doing(m), '이에요', '예요')}. 이 수로 무엇이 달라지는지 생각해 보고 두세요.`;
 }

@@ -11,23 +11,23 @@ const flat = t => String(t).replace(/[\s*#]+/g, '');
 const said = []; // 최근 코치 답. 받는 중인 답도 바로 읽을 수 있게 {text}를 계속 늘린다
 export function speaking() { const s = {text: ''}; said.push(s); if (said.length > 400) said.shift(); return t => { s.text += flat(t); }; }
 
-/* 화면 코드의 따옴표 안에 있는 한국어 낱말 모음 */
+/* 화면 코드의 따옴표 안에 있는 한국어 낱말과, 영어 문장 파일에 있는 영어 낱말 모음 */
 const JS = path.join(path.dirname(fileURLToPath(import.meta.url)), '../public/js');
 const ENDINGS = ['을', '를', '이', '가', '은', '는', '과', '와', '으로', '로', '이에요', '예요', '이', '도', '만', '에', '의', '에서', '까지', '부터', '이라', '라', '이고', '고'];
-const split = t => String(t).match(/[가-힣]+|[A-Za-z]+[1-8]?|\d+/g) || [];
-let words;
+const split = t => String(t).match(/[가-힣]+|[A-Za-zÀ-ÿ]+[1-8]?|\d+/g) || [];
+const ENGLISH = /^(en|en-archive|en-faq|moves-en|words|moves|tactics|course)\.js$/; let words;
 function known(word) {
   if (!words) {
-    words = new Set(); const read = d => { for (const e of fs.readdirSync(d, {withFileTypes: true})) { const f = path.join(d, e.name); if (e.isDirectory()) read(f); else if (e.name.endsWith('.js') && e.name !== 'puzzles.js') for (const w of split(fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, ' '))) if (/[가-힣]/.test(w)) words.add(w); } };
+    words = new Set(); const read = d => { for (const e of fs.readdirSync(d, {withFileTypes: true})) { const f = path.join(d, e.name); if (e.isDirectory()) read(f); else if (e.name.endsWith('.js') && e.name !== 'puzzles.js') for (const w of split(fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, ' '))) if (/[가-힣]/.test(w) || ENGLISH.test(e.name)) words.add(w.toLowerCase()); } };
     read(JS);
   }
-  if (/^\d{1,4}$/.test(word) || /^[a-h][1-8]$/.test(word) || /^(Elo|AI|EasyMate|Chess|com|Lichess|PGN)$/.test(word) || words.has(word)) return true;
+  if (/^\d{1,4}$/.test(word) || /^[a-h][1-8]$/.test(word) || /^(Elo|AI|EasyMate|Chess|com|Lichess|PGN)$/.test(word) || words.has(word.toLowerCase())) return true;
   return ENDINGS.some(e => word.length > e.length && word.endsWith(e) && words.has(word.slice(0, -e.length)));
 }
 export function allowed(text) {
   const t = flat(text); if (!t) return false;
   if (said.some(s => s.text.includes(t))) return true;
-  const w = split(text); return w.length > 0 && w.every(known) && !/[^\s가-힣A-Za-z0-9.,?!'"‘’“”:;()+\-–~…%·/]/.test(text);
+  const w = split(text); return w.length > 0 && w.every(known) && !/[^\s가-힣A-Za-zÀ-ÿ0-9.,?!'"‘’“”:;()+\-–~…%·/]/.test(text);
 }
 
 /* 고정 대사는 자주 되풀이되므로 만든 소리를 잠시 두고 다시 쓴다 */
@@ -40,7 +40,7 @@ export async function speak(text, res) {
   const old = heard(text); if (old) return send(res, old);
   const stop = new AbortController(); res.on('close', () => { if (!res.writableEnded) stop.abort(); }); // 화면이 읽기를 멈추면 만들기도 멈춘다
   try {
-    const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(config.elevenVoice)}?output_format=mp3_44100_64`, {
+    const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(/[가-힣]/.test(text) ? config.elevenVoice : config.elevenVoiceEn)}?output_format=mp3_44100_64`, {
       method: 'POST', signal: AbortSignal.any([stop.signal, AbortSignal.timeout(20_000)]), headers: {'xi-api-key': config.elevenKey, 'content-type': 'application/json'},
       body: JSON.stringify({text, model_id: config.elevenModel}),
     });

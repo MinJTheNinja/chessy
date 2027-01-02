@@ -12,28 +12,30 @@ import {unpack} from '../public/js/share.js';
 import {card, SIZE} from './card.js';
 import {importGames} from './imports.js';
 import {esc, find, page, sendFile, text} from './files.js';
+import {each, lang, ko} from '../public/js/lang.js';
+import {speakIn, tongueOf} from './lang.js';
 import {actor, address, burst, coachCaps, place, spend, sweep} from './limits.js';
 
 /* 화면 주소와 검색 결과에 보일 글 */
-const PAGES = {
-  '/': ['EasyMate(이지메이트) | 두는 이유까지 배우는 체스', '엔진은 답을 알려 주지만 이유는 빼놓아요. 이지메이트에서는 수를 둔 이유를 말하면 맞은 점과 놓친 점을 함께 짚어 줘요. 처음 배우는 규칙부터 내 Elo에 맞춘 대국과 퍼즐까지, 무료로 시작해요.'],
-  '/play': ['Elo를 정해 컴퓨터와 체스 두기 | EasyMate', '상대의 Elo를 직접 정하고, 두는 이유를 말하면서 배우는 체스 대국.'],
-  '/puzzle': ['내 약점에 맞춘 체스 퍼즐 | EasyMate', '포크, 핀, 스큐어, 메이트. 내 대국에서 자주 놓친 전술부터 풀어요.'],
-  '/learn': ['체스 전술과 규칙 연습 | EasyMate', '규칙, 전술, 마무리까지 지금 필요한 것부터 골라 연습해요.'],
-  '/trip': ['한칸이와 배우는 체스 규칙 | EasyMate', '기물의 움직임부터 체크메이트까지 이야기로 배워요.'],
-  '/opera': ['오페라 게임, 1858년 파리 | EasyMate', '폴 모피의 명경기를 직접 두어 보며 배워요.'],
-  '/archive': ['체스 명경기 자료실 | EasyMate', '1834년부터 2016년까지의 체스 명경기를 결정적인 순간마다 직접 두어 보며 배워요.'],
-  '/replay': ['명경기 따라 두기 | EasyMate', '명경기의 결정적인 순간에 앉아 직접 수를 골라 봐요.'],
-  '/plan': ['내 Elo로 만드는 체스 연습 | EasyMate', '지금 Elo와 목표, 지난 기록을 합쳐 일곱 번의 연습을 짜 줘요.'],
-  '/notes': ['모든 기록 | EasyMate', '지금까지 둔 대국과 놓친 장면, 유형별 약점을 모두 봐요.'],
-  '/moment': ['다시 보기 | EasyMate', '아쉬웠던 한 수를 코치와 다시 이야기해요.'],
-  '/review': ['대국 되짚기 | EasyMate', '둔 대국을 한 수씩 다시 보며 중요한 순간을 다시 풀어요.'],
-  '/basics': ['체스 기초 마무리 연습 | EasyMate', '룩 둘, 퀸, 룩 하나, 폰으로 이기는 법을 컴퓨터와 끝까지 두며 익혀요.'],
-  '/bring': ['내 대국 가져오기 | EasyMate', 'Chess.com이나 Lichess에서 둔 대국을 가져와, 이해되지 않는 수를 코치와 이야기해요.'],
-  '/hello': ['EasyMate 소개 | EasyMate', '엔진은 답을 알려 줘요. EasyMate는 내가 둔 이유를 듣고, 그 수가 왜 좋은지 눈높이에 맞춰 설명해 줘요.'],
-  '/about': ['팀과 활동 소개 | EasyMate', 'EasyMate를 만드는 고등학생 팀과 지금까지 해 온 활동을 소개해요.'],
-  '/account': ['내 계정 | EasyMate', '로그인하면 기록과 연습을 다른 기기에서도 이어 할 수 있어요.'],
-};
+const PAGES = each(() => ({
+  '/': [ko`EasyMate(이지메이트) | 두는 이유까지 배우는 체스`, ko`엔진은 답을 알려 주지만 이유는 빼놓아요. 이지메이트에서는 수를 둔 이유를 말하면 맞은 점과 놓친 점을 함께 짚어 줘요. 처음 배우는 규칙부터 내 Elo에 맞춘 대국과 퍼즐까지, 무료로 시작해요.`],
+  '/play': [ko`Elo를 정해 컴퓨터와 체스 두기 | EasyMate`, ko`상대의 Elo를 직접 정하고, 두는 이유를 말하면서 배우는 체스 대국.`],
+  '/puzzle': [ko`내 약점에 맞춘 체스 퍼즐 | EasyMate`, ko`포크, 핀, 스큐어, 메이트. 내 대국에서 자주 놓친 전술부터 풀어요.`],
+  '/learn': [ko`체스 전술과 규칙 연습 | EasyMate`, ko`규칙, 전술, 마무리까지 지금 필요한 것부터 골라 연습해요.`],
+  '/trip': [ko`한칸이와 배우는 체스 규칙 | EasyMate`, ko`기물의 움직임부터 체크메이트까지 이야기로 배워요.`],
+  '/opera': [ko`오페라 게임, 1858년 파리 | EasyMate`, ko`폴 모피의 명경기를 직접 두어 보며 배워요.`],
+  '/archive': [ko`체스 명경기 자료실 | EasyMate`, ko`1834년부터 2016년까지의 체스 명경기를 결정적인 순간마다 직접 두어 보며 배워요.`],
+  '/replay': [ko`명경기 따라 두기 | EasyMate`, ko`명경기의 결정적인 순간에 앉아 직접 수를 골라 봐요.`],
+  '/plan': [ko`내 Elo로 만드는 체스 연습 | EasyMate`, ko`지금 Elo와 목표, 지난 기록을 합쳐 일곱 번의 연습을 짜 줘요.`],
+  '/notes': [ko`모든 기록 | EasyMate`, ko`지금까지 둔 대국과 놓친 장면, 유형별 약점을 모두 봐요.`],
+  '/moment': [ko`다시 보기 | EasyMate`, ko`아쉬웠던 한 수를 코치와 다시 이야기해요.`],
+  '/review': [ko`대국 되짚기 | EasyMate`, ko`둔 대국을 한 수씩 다시 보며 중요한 순간을 다시 풀어요.`],
+  '/basics': [ko`체스 기초 마무리 연습 | EasyMate`, ko`룩 둘, 퀸, 룩 하나, 폰으로 이기는 법을 컴퓨터와 끝까지 두며 익혀요.`],
+  '/bring': [ko`내 대국 가져오기 | EasyMate`, ko`Chess.com이나 Lichess에서 둔 대국을 가져와, 이해되지 않는 수를 코치와 이야기해요.`],
+  '/hello': [ko`EasyMate 소개 | EasyMate`, ko`엔진은 답을 알려 줘요. EasyMate는 내가 둔 이유를 듣고, 그 수가 왜 좋은지 눈높이에 맞춰 설명해 줘요.`],
+  '/about': [ko`팀과 활동 소개 | EasyMate`, ko`EasyMate를 만드는 고등학생 팀과 지금까지 해 온 활동을 소개해요.`],
+  '/account': [ko`내 계정 | EasyMate`, ko`로그인하면 기록과 연습을 다른 기기에서도 이어 할 수 있어요.`],
+}));
 const CSP = ["default-src 'self'", "script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client", "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style", "font-src 'self'", "img-src 'self' data: https://*.googleusercontent.com", `connect-src 'self' https://accounts.google.com/gsi/ ${config.posthogHost}`, "frame-src https://accounts.google.com/gsi/", "media-src 'self' blob:", "worker-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"].join('; ');
 const SECURITY = {'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'content-security-policy': CSP, 'cross-origin-opener-policy': 'same-origin-allow-popups', 'permissions-policy': 'microphone=(self), camera=(), geolocation=()', ...(config.production ? {'strict-transport-security': 'max-age=31536000'} : {})};
 
@@ -44,10 +46,11 @@ async function sendScene(req, res, code, png) {
   const s = unpack(code), at = `${config.siteUrl}/m/${code}`;
   if (png) {
     if (!s) return res.writeHead(404).end(); if (!burst('card' + address(req), 60)) return res.writeHead(429).end();
-    const body = await card(s.fen); return res.writeHead(200, {'content-type': 'image/png', 'content-length': body.length, 'cache-control': 'public, max-age=604800'}).end(req.method === 'HEAD' ? undefined : body);
+    const body = await card(s.fen, lang()); return res.writeHead(200, {'content-type': 'image/png', 'content-length': body.length, 'cache-control': 'public, max-age=604800'}).end(req.method === 'HEAD' ? undefined : body);
   }
-  if (!s) return sendFile(req, res, page('/m', '너라면 뭐 둘래? | EasyMate', '친구가 보낸 체스 장면이에요.', at, {image: config.siteUrl + '/img/share.png', size: [1200, 630]}));
-  return sendFile(req, res, page('/m', '너라면 뭐 둘래?', `친구가 이 자리에서 아쉬운 수를 뒀어요. ${s.why ? `그때 생각은 “${s.why}” ` : ''}가입 없이 바로 한 수 둬 보세요.`, at, {image: at + '.png', size: SIZE}));
+  const q = lang() === 'ko' ? '?lang=ko' : '';
+  if (!s) return sendFile(req, res, page('/m', ko`너라면 뭐 둘래? | EasyMate`, ko`친구가 보낸 체스 장면이에요.`, at, {image: config.siteUrl + '/img/share.png', size: [1200, 630]}));
+  return sendFile(req, res, page('/m', ko`너라면 뭐 둘래?`, ko`친구가 이 자리에서 아쉬운 수를 뒀어요. ${s.why ? ko`그때 생각은 “${s.why}” ` : ''}가입 없이 바로 한 수 둬 보세요.`, at, {image: `${at}.png${q}`, size: SIZE}));
 }
 
 const json = (res, status, data, headers = {}) => res.writeHead(status, {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers}).end(JSON.stringify(data));
@@ -56,14 +59,14 @@ const whole = (k, v) => typeof v === 'string' ? v.toWellFormed().replaceAll('\0'
 async function readBody(req, limit) {
   let size = 0; const parts = [];
   for await (const c of req) { if ((size += c.length) > 8e6) break; if (size <= limit) parts.push(c); }
-  if (size > limit) throw Object.assign(new Error('보내는 내용이 너무 커요.'), {status: 413});
+  if (size > limit) throw Object.assign(new Error(ko`보내는 내용이 너무 커요.`), {status: 413});
   try { const b = JSON.parse(Buffer.concat(parts).toString() || '{}', whole); if (b && typeof b === 'object' && !Array.isArray(b)) return b; } catch {}
-  throw Object.assign(new Error('요청을 읽지 못했어요.'), {status: 400});
+  throw Object.assign(new Error(ko`요청을 읽지 못했어요.`), {status: 400});
 }
 // 다른 사이트가 회원의 쿠키로 요청을 보내지 못하게 한다
 function sameOrigin(req) { const o = req.headers.origin; try { return !o || new URL(o).host === req.headers.host; } catch { return false; } }
-const LIMIT = {place: '이 인터넷에서 오늘 쓸 수 있는 코치 대화를 모두 썼어요. 내일 다시 만나요.', actor: '오늘 쓸 수 있는 코치 대화를 모두 썼어요. 내일 다시 만나요.', total: '오늘은 코치에게 온 질문이 많아서 여기까지예요. 내일 다시 만나요.'};
-const slow = res => json(res, 429, {error: '잠깐만 쉬었다가 다시 해 주세요.'});
+const LIMIT = each(() => ({place: ko`이 인터넷에서 오늘 쓸 수 있는 코치 대화를 모두 썼어요. 내일 다시 만나요.`, actor: ko`오늘 쓸 수 있는 코치 대화를 모두 썼어요. 내일 다시 만나요.`, total: ko`오늘은 코치에게 온 질문이 많아서 여기까지예요. 내일 다시 만나요.`}));
+const slow = res => json(res, 429, {error: ko`잠깐만 쉬었다가 다시 해 주세요.`});
 
 const api = {
   // Render가 보는 주소. DB가 잠깐 끊겨도 화면, 대국, 코치는 돌아가므로 서버를 내리지 않게 200으로 답하고 상태만 적는다
@@ -79,25 +82,25 @@ const api = {
   'POST /api/auth/logout': async (req, res) => { if (config.databaseUrl) await auth.closeSession(req); json(res, 200, {ok: true}, {'set-cookie': auth.cookie('', req, true)}); },
   'POST /api/auth/delete': member(async (req, res, user) => {
     const {confirm} = await readBody(req, 2000);
-    if (confirm !== user.email) return json(res, 400, {error: '이메일이 맞지 않아요.'});
+    if (confirm !== user.email) return json(res, 400, {error: ko`이메일이 맞지 않아요.`});
     await auth.remove(user.id); json(res, 200, {ok: true}, {'set-cookie': auth.cookie('', req, true)});
   }),
   'GET /api/progress': member(async (req, res, user) => json(res, 200, {...await auth.loadProgress(user.id), owner: user.email})),
   'PUT /api/progress': member(async (req, res, user) => {
     const {data, rev, owner = data?.owner} = await readBody(req, 600_000); // 새 버전 전에 열어 둔 화면은 주인을 기록 안에만 적어 보낸다
-    if (!data || typeof data !== 'object' || !Number.isInteger(rev)) return json(res, 400, {error: '기록 형식이 맞지 않아요.'});
+    if (!data || typeof data !== 'object' || !Number.isInteger(rev)) return json(res, 400, {error: ko`기록 형식이 맞지 않아요.`});
     // 다른 탭에서 다른 회원으로 바뀌었으면 쿠키와 기록의 주인이 다르다. 저장하지 않고, 내용도 주지 않는다
-    if (owner !== user.email) return json(res, 409, {error: '로그인한 회원이 바뀌었어요.', owner: null});
+    if (owner !== user.email) return json(res, 409, {error: ko`로그인한 회원이 바뀌었어요.`, owner: null});
     const next = await auth.saveProgress(user.id, data, rev);
     if (next) json(res, 200, {rev: next}); else json(res, 409, {...await auth.loadProgress(user.id), owner: user.email});
   }),
   'POST /api/coach': async (req, res, user) => {
-    if (!config.coachEnabled) return json(res, 503, {error: 'AI 코치가 아직 연결되지 않았어요.'});
+    if (!config.coachEnabled) return json(res, 503, {error: ko`AI 코치가 아직 연결되지 않았어요.`});
     const who = actor(req, user); if (!burst('coach' + who, 12)) return slow(res);
     const body = await readBody(req, 40_000); let prompt;
-    try { prompt = buildCoach(body); } catch { return json(res, 400, {error: '국면을 읽지 못했어요.'}); } // 국면과 수를 서버가 다시 검사한다
+    try { prompt = speakIn(body.lang === 'ko' ? 'ko' : body.lang === 'en' ? 'en' : lang(), () => buildCoach(body)); } catch { return json(res, 400, {error: ko`국면을 읽지 못했어요.`}); } // 국면과 수를 서버가 다시 검사한다
     const over = await spend('coach', coachCaps(req, user));
-    if (over) return json(res, 429, {error: over === 'actor' && !user && config.databaseUrl ? '오늘 체험할 수 있는 코치 대화를 모두 썼어요. 로그인하면 더 이야기할 수 있어요.' : LIMIT[over]});
+    if (over) return json(res, 429, {error: over === 'actor' && !user && config.databaseUrl ? ko`오늘 체험할 수 있는 코치 대화를 모두 썼어요. 로그인하면 더 이야기할 수 있어요.` : LIMIT[over]});
     await coach(prompt, res);
   },
   'POST /api/voice': async (req, res, user) => {
@@ -111,32 +114,33 @@ const api = {
     json(res, 200, await importGames(q.get('site'), q.get('user')));
   },
 };
-function member(f) { return (req, res, user) => user ? f(req, res, user) : json(res, 401, {error: '로그인이 필요해요.'}); }
+function member(f) { return (req, res, user) => user ? f(req, res, user) : json(res, 401, {error: ko`로그인이 필요해요.`}); }
 // 남의 메일함에 코드를 계속 보내거나, 하루에 보낼 수 있는 메일을 한 사람이 다 쓰지 못하게 한다
 const mailLeft = req => async email => {
   const why = await spend('mail', [['to:' + crypto.createHash('sha256').update('easymate' + email).digest('hex').slice(0, 20), 6, 'to'], ['at:' + place(req), config.signupsPerPlace * 2, 'place'], ['all', config.mailTotal, 'total']]);
-  if (why) throw new auth.AuthError(429, why === 'to' ? '이 이메일로는 오늘 코드를 더 보낼 수 없어요. 내일 다시 해 주세요.' : '오늘 보낼 수 있는 인증 메일을 모두 보냈어요. Google로 시작하거나 내일 다시 해 주세요.');
+  if (why) throw new auth.AuthError(429, why === 'to' ? ko`이 이메일로는 오늘 코드를 더 보낼 수 없어요. 내일 다시 해 주세요.` : ko`오늘 보낼 수 있는 인증 메일을 모두 보냈어요. Google로 시작하거나 내일 다시 해 주세요.`);
 };
 async function enter(req, res, how, kind) {
-  if (!config.databaseUrl) return json(res, 503, {error: '회원 기능이 아직 연결되지 않았어요.'});
+  if (!config.databaseUrl) return json(res, 503, {error: ko`회원 기능이 아직 연결되지 않았어요.`});
   if (!burst('auth' + address(req), 30)) return slow(res); // 교실에서는 여럿이 한 주소로 함께 로그인한다
   const body = await readBody(req, 8000);
   if (body.email && !burst('mail' + String(body.email).trim().toLowerCase().slice(0, 200), 8)) return slow(res); // 한 계정의 비밀번호를 계속 넣어 보는 것을 막는다
-  if (kind === 'signup' && body.code !== undefined && await spend('signup', [[place(req), config.signupsPerPlace, 'place']])) return json(res, 429, {error: '이 인터넷에서 오늘 만들 수 있는 계정을 모두 만들었어요. 내일 다시 하거나 Google로 로그인해 주세요.'});
+  if (kind === 'signup' && body.code !== undefined && await spend('signup', [[place(req), config.signupsPerPlace, 'place']])) return json(res, 429, {error: ko`이 인터넷에서 오늘 만들 수 있는 계정을 모두 만들었어요. 내일 다시 하거나 Google로 로그인해 주세요.`});
   const user = await how(body); if (!user) return json(res, 200, {sent: true});
   json(res, 200, {user: auth.publicUser(user), ...(user.linked ? {linked: true} : {})}, {'set-cookie': auth.cookie(await auth.openSession(user), req)});
 }
 
 const OPEN = new Set(['/api/health', '/api/ready']), FREE = new Set(['/api/session', '/api/coach', '/api/voice', '/api/import']);
-export const server = http.createServer(async (req, res) => {
+export const server = http.createServer((req, res) => speakIn(tongueOf(req, res), () => handle(req, res)));
+async function handle(req, res) {
   for (const [k, v] of Object.entries(SECURITY)) res.setHeader(k, v);
   try {
-    if (!URL.canParse(req.url, 'http://x')) return json(res, 400, {error: '주소를 읽지 못했어요.'});
+    if (!URL.canParse(req.url, 'http://x')) return json(res, 400, {error: ko`주소를 읽지 못했어요.`});
     const url = new URL(req.url, 'http://x'), p = decodeURIComponent(url.pathname);
     if (p.startsWith('/api/')) {
       const f = api[`${req.method} ${p}`];
-      if (!f) return json(res, 404, {error: '없는 주소예요.'});
-      if (req.method !== 'GET' && !sameOrigin(req)) return json(res, 403, {error: '허용되지 않은 요청이에요.'});
+      if (!f) return json(res, 404, {error: ko`없는 주소예요.`});
+      if (req.method !== 'GET' && !sameOrigin(req)) return json(res, 403, {error: ko`허용되지 않은 요청이에요.`});
       let user = null, down = false;
       if (!OPEN.has(p)) try { user = await auth.currentUser(req); } catch (e) { if (!FREE.has(p) || e.status !== 503) throw e; down = true; } // DB가 끊겨도 화면은 열리고, 코치는 손님으로 쓴다
       return await f(req, res, user, url.searchParams, down);
@@ -146,7 +150,7 @@ export const server = http.createServer(async (req, res) => {
     if (PAGES[route]) return sendPage(req, res, route);
     const scene = route.match(/^\/m\/([\w-]*)(\.png)?$/); if (scene) return await sendScene(req, res, scene[1], scene[2]);
     if (p === '/robots.txt') return sendFile(req, res, text(`User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${config.siteUrl}/sitemap.xml\n`, '.txt'));
-    if (p === '/sitemap.xml') return sendFile(req, res, text(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${Object.keys(PAGES).filter(x => !['/moment', '/review', '/account'].includes(x)).map(x => `<url><loc>${esc(config.siteUrl + x)}</loc></url>`).join('')}</urlset>\n`, '.xml'));
+    if (p === '/sitemap.xml') return sendFile(req, res, text(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${Object.keys(PAGES).filter(x => !['/moment', '/review', '/account'].includes(x)).flatMap(x => ['', '?lang=ko'].map(q => `<url><loc>${esc(config.siteUrl + x + q)}</loc></url>`)).join('')}</urlset>\n`, '.xml'));
     const f = find(p, url.searchParams); if (f) return sendFile(req, res, ...f);
     // 옛 사이트에서 저장해 둔 주소는 가장 가까운 새 화면으로 보낸다
     if (/how-to-play|advanced-tactics|tutorial/.test(p)) return res.writeHead(302, {location: '/learn'}).end();
@@ -155,9 +159,9 @@ export const server = http.createServer(async (req, res) => {
   } catch (e) {
     const status = e.status || (e instanceof URIError || /^22P0/.test(e.code) ? 400 : 500);
     if (status >= 500 && !(e.status && e.status !== 503)) console.error('request failed:', req.method, req.url.split('?')[0], e.message);
-    if (res.headersSent) res.destroy(); else json(res, status, {error: e.say || (e.status ? e.message : '잠시 문제가 생겼어요. 다시 해 주세요.')});
+    if (res.headersSent) res.destroy(); else json(res, status, {error: e.say || (e.status ? e.message : ko`잠시 문제가 생겼어요. 다시 해 주세요.`)});
   }
-});
+}
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   prepare().catch(e => console.error('database not ready:', e.message));
   setInterval(() => sweep().catch(e => console.warn('sweep failed:', e.message)), 6 * 3600_000).unref();

@@ -4,6 +4,7 @@ import {promisify} from 'node:util';
 import {config} from './config.js';
 import {query} from './db.js';
 import {mailReady, sendCode} from './mail.js';
+import {ko} from '../public/js/lang.js';
 
 const pbkdf2 = promisify(crypto.pbkdf2);
 const TTL = 30 * 24 * 3600 * 1000, COOKIE = 'lc_session';
@@ -34,7 +35,7 @@ export async function currentUser(req) {
 export async function openSession(user) {
   const token = crypto.randomBytes(24).toString('hex');
   const r = await query('INSERT INTO sessions (token_hash, user_id, expires_at) SELECT $1, id, $3 FROM users WHERE id = $2 AND password_hash IS NOT DISTINCT FROM $4', [sha(token), user.id, new Date(Date.now() + TTL), user.password_hash]);
-  if (!r.rowCount) throw new AuthError(401, '로그인하지 못했어요. 다시 시도해 주세요.');
+  if (!r.rowCount) throw new AuthError(401, ko`로그인하지 못했어요. 다시 시도해 주세요.`);
   return token;
 }
 export const closeSession = req => query('DELETE FROM sessions WHERE token_hash = $1', [sha(readCookie(req))]);
@@ -54,23 +55,23 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 /* 이메일 가입은 두 번에 나눈다. code 없이 오면 여섯 자리를 메일로 보내고, 맞는 code와 함께 오면 계정을 만든다.
    may(email)은 하루에 보낼 수 있는 메일이 남았는지 확인하고, 남지 않았으면 까닭을 던진다 */
 export async function signup({email, password, name, code}, may) {
-  if (!mailReady()) throw new AuthError(503, '지금은 이메일로 가입할 수 없어요. Google로 시작해 주세요.');
+  if (!mailReady()) throw new AuthError(503, ko`지금은 이메일로 가입할 수 없어요. Google로 시작해 주세요.`);
   email = String(email || '').trim().toLowerCase(); password = String(password || ''); name = String(name || '').trim().slice(0, 40);
-  if (!EMAIL.test(email) || email.length > 200) throw new AuthError(400, '이메일 주소를 확인해 주세요.');
-  if (password.length < 8 || password.length > 200) throw new AuthError(400, '비밀번호는 8자 이상으로 정해 주세요.');
+  if (!EMAIL.test(email) || email.length > 200) throw new AuthError(400, ko`이메일 주소를 확인해 주세요.`);
+  if (password.length < 8 || password.length > 200) throw new AuthError(400, ko`비밀번호는 8자 이상으로 정해 주세요.`);
   if (code === undefined) {
-    if (await byEmail(email)) throw new AuthError(409, '이미 가입한 이메일이에요. 로그인해 주세요.');
+    if (await byEmail(email)) throw new AuthError(409, ko`이미 가입한 이메일이에요. 로그인해 주세요.`);
     await mailCode(email, may); return null;
   }
   await checkCode(email, code);
   const user = await insert({email, name: name || email.split('@')[0].slice(0, 40), hash: await hashPassword(password)});
-  if (!user) throw new AuthError(409, '이미 가입한 이메일이에요. 로그인해 주세요.');
+  if (!user) throw new AuthError(409, ko`이미 가입한 이메일이에요. 로그인해 주세요.`);
   return user;
 }
 const MINUTES = 10, TRIES = 5, codeHash = (email, code) => sha(`${email}:${code}`);
 async function mailCode(email, may) {
   const wait = (await query(`SELECT CEIL(EXTRACT(EPOCH FROM sent_at + INTERVAL '1 minute' - NOW()))::int AS s FROM easymate_codes WHERE email = $1`, [email])).rows[0]?.s;
-  if (wait > 0) throw new AuthError(429, `방금 코드를 보냈어요. ${wait}초 뒤에 다시 보낼 수 있어요.`);
+  if (wait > 0) throw new AuthError(429, ko`방금 코드를 보냈어요. ${wait}초 뒤에 다시 보낼 수 있어요.`);
   await may?.(email);
   const code = String(crypto.randomInt(1e6)).padStart(6, '0');
   // 같은 순간에 두 번 눌러도 한 통만 나간다
@@ -79,19 +80,19 @@ async function mailCode(email, may) {
   if (!r.rowCount) return;
   try { await sendCode(email, code); } catch (e) {
     console.error('mail failed:', e.code || e.name, e.responseCode || ''); await query('DELETE FROM easymate_codes WHERE email = $1', [email]);
-    throw new AuthError(502, '메일을 보내지 못했어요. 이메일 주소를 확인하고 잠시 뒤 다시 해 주세요.');
+    throw new AuthError(502, ko`메일을 보내지 못했어요. 이메일 주소를 확인하고 잠시 뒤 다시 해 주세요.`);
   }
 }
 async function checkCode(email, code) {
   // 맞는지 보기 전에 시도한 수부터 센다. 한꺼번에 여러 번 보내도 다섯 번을 넘기지 못한다
   const row = (await query('UPDATE easymate_codes SET tries = tries + 1 WHERE email = $1 AND expires_at > NOW() AND tries < $2 RETURNING code_hash, tries', [email, TRIES])).rows[0];
-  if (!row) throw new AuthError(400, '코드가 만료됐거나 여러 번 틀렸어요. 코드를 다시 받아 주세요.');
-  if (!crypto.timingSafeEqual(Buffer.from(row.code_hash), Buffer.from(codeHash(email, String(code).replace(/\D/g, ''))))) throw new AuthError(400, row.tries < TRIES ? `코드가 맞지 않아요. ${TRIES - row.tries}번 더 넣을 수 있어요.` : '코드가 맞지 않아요. 코드를 다시 받아 주세요.');
-  if (!(await query('DELETE FROM easymate_codes WHERE email = $1 AND code_hash = $2', [email, row.code_hash])).rowCount) throw new AuthError(400, '이미 쓴 코드예요. 코드를 다시 받아 주세요.');
+  if (!row) throw new AuthError(400, ko`코드가 만료됐거나 여러 번 틀렸어요. 코드를 다시 받아 주세요.`);
+  if (!crypto.timingSafeEqual(Buffer.from(row.code_hash), Buffer.from(codeHash(email, String(code).replace(/\D/g, ''))))) throw new AuthError(400, row.tries < TRIES ? ko`코드가 맞지 않아요. ${TRIES - row.tries}번 더 넣을 수 있어요.` : ko`코드가 맞지 않아요. 코드를 다시 받아 주세요.`);
+  if (!(await query('DELETE FROM easymate_codes WHERE email = $1 AND code_hash = $2', [email, row.code_hash])).rowCount) throw new AuthError(400, ko`이미 쓴 코드예요. 코드를 다시 받아 주세요.`);
 }
 export async function login({email, password}) {
   const user = await byEmail(String(email || '').trim());
-  if (!await verifyPassword(String(password || '').slice(0, 200), user?.password_hash) || !user) throw new AuthError(401, '이메일이나 비밀번호가 맞지 않아요.');
+  if (!await verifyPassword(String(password || '').slice(0, 200), user?.password_hash) || !user) throw new AuthError(401, ko`이메일이나 비밀번호가 맞지 않아요.`);
   return user;
 }
 
@@ -105,7 +106,7 @@ async function googleKeys() {
   return keys;
 }
 export async function verifyGoogle(credential, keySet) {
-  const bad = () => new AuthError(401, 'Google 로그인을 확인하지 못했어요. 다시 시도해 주세요.');
+  const bad = () => new AuthError(401, ko`Google 로그인을 확인하지 못했어요. 다시 시도해 주세요.`);
   const [h, p, s, extra] = String(credential || '').split('.');
   if (!h || !p || !s || extra !== undefined || !config.googleClientId) throw bad();
   let head, body;
@@ -123,7 +124,7 @@ export async function google({credential}, keySet) {
   const g = await verifyGoogle(credential, keySet);
   const user = (await query('SELECT * FROM users WHERE google_sub = $1', [g.sub])).rows[0] || await byEmail(g.email) || await insert({...g, provider: 'google'}) || await byEmail(g.email);
   if (user.google_sub === g.sub) return user;
-  if (user.google_sub) throw new AuthError(409, '이 이메일은 다른 Google 계정과 연결돼 있어요. 처음 연결한 Google 계정으로 로그인해 주세요.');
+  if (user.google_sub) throw new AuthError(409, ko`이 이메일은 다른 Google 계정과 연결돼 있어요. 처음 연결한 Google 계정으로 로그인해 주세요.`);
   const r = await query(`WITH u AS (UPDATE users SET google_sub = $2, password_hash = '', auth_provider = 'google', updated_at = NOW()
       WHERE id = $1 AND COALESCE(google_sub, '') = '' RETURNING *), s AS (DELETE FROM sessions WHERE user_id IN (SELECT id FROM u))
     SELECT * FROM u`, [user.id, g.sub]);

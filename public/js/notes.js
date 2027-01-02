@@ -1,10 +1,13 @@
 // 코치 노트: 놓친 순간을 모으고, 약점 순위를 내고, 간격을 두고 다시 보여 준다
 import {S, save} from './state.js';
-import {THEMES, say, josa} from './words.js';
-import {uci} from './tactics.js';
+import {Chess} from '../vendor/chess.js';
+import {ko, en} from './lang.js';
+import {THEMES, say, josa, gradeName} from './words.js';
+import {uci, mv} from './tactics.js';
 import {NOTES, keepNotes} from './keep.js';
 
 const DAY = 864e5, GAPS = [1, 3, 7, 21];
+export const moveName = n => { try { return say(new Chess(n.fen).move(mv(n.u))); } catch { return n.move; } }; // 적어 둔 글 대신 지금의 말로
 const PER_GAME = 3; // 한 판에서 다시 볼 장면은 가장 컸던 셋까지만
 const dawn = (t, days = 0) => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + days); return d.getTime(); };
 
@@ -74,16 +77,16 @@ export function habit() {
   const [k, n] = Object.entries(c).sort((a, b) => b[1] - a[1])[0] || [];
   return n >= 2 ? {k, n} : null;
 }
-const HABIT = {'상대 응수': '상대의 다음 수', '잡을 기물': '그냥 잡을 수 있는 기물', '킹 안전': '킹의 안전', 전개: '기물 꺼내기', 계산: '몇 수 앞'};
-export const habitText = h => `‘${HABIT[h.k] || h.k}’${josa(HABIT[h.k] || h.k, '을', '를').slice(-1)} 더 살펴보면 좋을 장면이 ${h.n}개 있었어요.`;
+const HABIT = {'상대 응수': ko`상대의 다음 수`, '잡을 기물': ko`그냥 잡을 수 있는 기물`, '킹 안전': ko`킹의 안전`, 전개: ko`기물 꺼내기`, 계산: ko`몇 수 앞`};
+export const habitText = h => en() ? ko`${HABIT[h.k] || h.k} 습관 ${h.n}` : ko`‘${HABIT[h.k] || h.k}’${josa(HABIT[h.k] || h.k, '을', '를').slice(-1)} 더 살펴보면 좋을 장면이 ${h.n}개 있었어요.`;
 
-export const record = () => ({elo: S.me.elo, goal: S.me.goal, stats: weak().filter(w => w.n || w.ok || w.no), notes: S.notes.slice(0, 25).map(n => ({move: n.move, grade: n.grade, theme: themeOf(n), why: n.why}))});
+export const record = () => ({elo: S.me.elo, goal: S.me.goal, stats: weak().filter(w => w.n || w.ok || w.no), notes: S.notes.slice(0, 25).map(n => ({move: moveName(n), grade: n.grade, theme: themeOf(n), why: n.why}))});
 
-const MISSED = {hanging: '그냥 잡을 수 있는 기물을 놓쳤어요', trade: '값싼 기물로 비싼 기물을 잡을 기회를 놓쳤어요', mate: '메이트를 놓쳤어요', backRank: '맨 끝줄 메이트를 놓쳤어요', deflection: '상대 기물을 끌어낼 기회를 놓쳤어요', calc: '몇 수 앞에 있던 이득을 놓쳤어요', plan: '더 좋은 자리가 있었어요'};
-const ALLOWED = {hanging: '내 기물을 그냥 잡히게 뒀어요', trade: '비싼 기물을 값싼 기물에 잡히게 뒀어요', mate: '메이트를 당할 수 있는 수였어요', backRank: '맨 끝줄에서 메이트를 당할 수 있는 수였어요', deflection: '지키던 내 기물이 끌려 나갈 수 있는 수였어요', calc: '몇 수 뒤에 기물을 잃는 수였어요'};
+const MISSED = {hanging: ko`그냥 잡을 수 있는 기물을 놓쳤어요`, trade: ko`값싼 기물로 비싼 기물을 잡을 기회를 놓쳤어요`, mate: ko`메이트를 놓쳤어요`, backRank: ko`맨 끝줄 메이트를 놓쳤어요`, deflection: ko`상대 기물을 끌어낼 기회를 놓쳤어요`, calc: ko`몇 수 앞에 있던 이득을 놓쳤어요`, plan: ko`더 좋은 자리가 있었어요`};
+const ALLOWED = {hanging: ko`내 기물을 그냥 잡히게 뒀어요`, trade: ko`비싼 기물을 값싼 기물에 잡히게 뒀어요`, mate: ko`메이트를 당할 수 있는 수였어요`, backRank: ko`맨 끝줄에서 메이트를 당할 수 있는 수였어요`, deflection: ko`지키던 내 기물이 끌려 나갈 수 있는 수였어요`, calc: ko`몇 수 뒤에 기물을 잃는 수였어요`};
 export function phrase(n) {
-  const k = themeOf(n); if (!k) return n.grade;
-  return n.kind === 'allowed' ? ALLOWED[k] || `상대의 ${THEMES[k].name}에 걸리는 수였어요` : MISSED[k] || `${THEMES[k].name} 기회를 놓쳤어요`;
+  const k = themeOf(n); if (!k) return gradeName(n.grade);
+  return n.kind === 'allowed' ? ALLOWED[k] || ko`상대의 ${THEMES[k].name}에 걸리는 수였어요` : MISSED[k] || ko`${THEMES[k].name} 기회를 놓쳤어요`;
 }
 
 /* 대국 결과로 내 Elo를 조금씩 고친다 */

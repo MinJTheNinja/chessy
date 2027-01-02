@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Chess} from 'chess.js';
 globalThis.localStorage = {getItem: () => null, setItem() {}}; globalThis.addEventListener ??= () => {}; globalThis.document ??= {addEventListener() {}};
+// 여기서는 한국어 문장을 확인한다. 영어는 test/en.test.js
+const {use} = await import('../public/js/lang.js'); use('ko');
 const {motif, diagnose, gain, swap, hintFor, hint, spoils, uci} = await import('../public/js/tactics.js');
 const state = await import('../public/js/state.js'), N = await import('../public/js/notes.js'), P = await import('../public/js/plan.js');
 const {say, doing, josa, THEMES} = await import('../public/js/words.js'), {DRILLS, tip, stalemate, drawn} = await import('../public/js/endings.js');

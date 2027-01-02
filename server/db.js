@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import pg from 'pg';
 import {config} from './config.js';
+import {ko} from '../public/js/lang.js';
 
 function ssl(url) {
   const mode = new URL(url).searchParams.get('sslmode') || config.pgSslMode;
@@ -46,7 +47,7 @@ export function prepare() {
   return ready ??= pool.query(SCHEMA).catch(e => { ready = null; throw e; });
 }
 /* DB가 끊기면 몇 초 동안은 기다리지 않고 바로 실패로 답한다. 그동안에도 대국, 퍼즐, 코치는 돌아간다 */
-export class DbDown extends Error { constructor(cause) { super('database unavailable: ' + (cause?.message || 'waiting')); this.status = 503; this.say = '기록 저장소에 잠깐 연결되지 않아요. 잠시 뒤 다시 해 주세요.'; } }
+export class DbDown extends Error { constructor(cause) { super('database unavailable: ' + (cause?.message || 'waiting')); this.status = 503; this.say = ko`기록 저장소에 잠깐 연결되지 않아요. 잠시 뒤 다시 해 주세요.`; } }
 const lost = e => !e.code || !/^[0-9A-Z]{5}$/.test(e.code) || /^(08|57P|53300)/.test(e.code) || e.code === 'EPIPE';
 let downUntil = 0;
 export async function query(text, values) {

@@ -1,5 +1,6 @@
 // 듣기, 말하기, 소리. host는 시안 화면처럼 마이크를 다른 방식으로 쓰는 곳에서 바꿔 끼운다.
 import {S, save} from './state.js';
+import {ko, lang, locale} from './lang.js';
 export const host = {ear: null, speak: null, hush: null, ask: null};
 export const caps = {voice: false, coach: false};
 
@@ -18,12 +19,12 @@ export function voice(text, more, who) {
 // 브라우저 목소리는 하나뿐이라 높낮이로 기물을 구별한다
 const PITCH = {han: 1.15, wr: .8, wb: 1, wn: 1.3, wq: 1.05, wk: .72, bp: .85, br: .6, bb: .7, bk: .5};
 function browserVoice(text, who) {
-  if (!window.speechSynthesis) return null; const v = speechSynthesis.getVoices().filter(v => v.lang.startsWith('ko')), u = new SpeechSynthesisUtterance(text);
-  u.lang = 'ko-KR'; u.voice = v.find(v => /natural|online|google|premium|enhanced/i.test(v.name)) || v[0] || null; if (PITCH[who]) u.pitch = PITCH[who];
+  if (!window.speechSynthesis) return null; const v = speechSynthesis.getVoices().filter(v => v.lang.startsWith(lang())), u = new SpeechSynthesisUtterance(text);
+  u.lang = locale(); u.voice = v.find(v => /natural|online|google|premium|enhanced/i.test(v.name)) || v[0] || null; if (PITCH[who]) u.pitch = PITCH[who];
   return new Promise(ok => { u.onend = u.onerror = ok; speechSynthesis.speak(u); });
 }
 /* 지금 화면에서 소리가 실제로 날 수 있는지. 말풍선을 말하는 속도에 맞출지 읽는 속도에 맞출지 정한다 */
-export const speaks = () => Boolean(S.sound && (host.speak || caps.voice || (navigator.userActivation?.hasBeenActive !== false && window.speechSynthesis?.getVoices().some(v => v.lang.startsWith('ko')))));
+export const speaks = () => Boolean(S.sound && (host.speak || caps.voice || (navigator.userActivation?.hasBeenActive !== false && window.speechSynthesis?.getVoices().some(v => v.lang.startsWith(lang())))));
 export function toggleSound() { S.sound = !S.sound; save(); if (!S.sound) hush(); return S.sound; }
 
 /* 나무 기물이 판에 닿는 소리 */
@@ -36,11 +37,11 @@ const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const canListen = () => Boolean(host.ear || Recognition);
 export function listen(on) {
   hush(); if (host.ear) return host.ear(on);
-  const r = new Recognition(); let words = '', timer, over = false; r.lang = 'ko-KR'; r.interimResults = true; r.continuous = true;
+  const r = new Recognition(); let words = '', timer, over = false; r.lang = locale(); r.interimResults = true; r.continuous = true;
   const end = () => { if (over) return; over = true; clearTimeout(timer); try { r.stop(); } catch {} on.end(words.trim()); };
   r.onresult = e => { let part = ''; words = ''; for (const x of e.results) x.isFinal ? words += x[0].transcript + ' ' : part += x[0].transcript; on.part((words + part).trim()); clearTimeout(timer); timer = setTimeout(end, part ? 3000 : 1700); };
-  r.onerror = e => { if (over) return; if (e.error === 'no-speech' || e.error === 'aborted') return end(); over = true; clearTimeout(timer); on.fail(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? '마이크가 막혀 있어요. 주소창 옆에서 마이크를 허용하거나 글로 써 주세요.' : '마이크를 켜지 못했어요. 글로 써 주세요.'); };
-  r.onend = end; try { r.start(); } catch { over = true; on.fail('마이크를 켜지 못했어요. 글로 써 주세요.'); } return end;
+  r.onerror = e => { if (over) return; if (e.error === 'no-speech' || e.error === 'aborted') return end(); over = true; clearTimeout(timer); on.fail(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? ko`마이크가 막혀 있어요. 주소창 옆에서 마이크를 허용하거나 글로 써 주세요.` : ko`마이크를 켜지 못했어요. 글로 써 주세요.`); };
+  r.onend = end; try { r.start(); } catch { over = true; on.fail(ko`마이크를 켜지 못했어요. 글로 써 주세요.`); } return end;
 }
 
 /* 코치에게 묻기. 답이 오는 대로 onText에 전체 글을 넘긴다.
@@ -54,7 +55,7 @@ export async function askCoach(body, onText, signal) {
   if (signal?.aborted) quit(); signal?.addEventListener('abort', quit, {once: true});
   try {
     wait(FIRST[body.kind] || SLOW_FIRST);
-    const r = await fetch('/api/coach', {method: 'POST', signal: stop.signal, headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
+    const r = await fetch('/api/coach', {method: 'POST', signal: stop.signal, headers: {'content-type': 'application/json'}, body: JSON.stringify({...body, lang: lang()})});
     if (!r.ok) throw fail('coach', (await r.json().catch(() => ({}))).error);
     const dec = new TextDecoder(), rd = r.body.getReader(); let buf = '';
     for (;;) {
@@ -63,13 +64,13 @@ export async function askCoach(body, onText, signal) {
         if (!l) continue; const o = JSON.parse(l);
         if (o.t) { wait(GAP); onText(all += o.t); }
         if (o.done) return all;
-        if (o.error) throw fail(o.error, o.error === 'busy' ? '코치에게 질문이 몰리고 있어요. 조금 뒤에 다시 물어봐 주세요.' : '');
+        if (o.error) throw fail(o.error, o.error === 'busy' ? ko`코치에게 질문이 몰리고 있어요. 조금 뒤에 다시 물어봐 주세요.` : '');
       }
-      if (done) throw fail('cut', all ? '여기서 연결이 끊겼어요.' : '');
+      if (done) throw fail('cut', all ? ko`여기서 연결이 끊겼어요.` : '');
     }
   } catch (e) {
-    if (late) throw fail('late', all ? '여기서 연결이 끊겼어요.' : '코치의 답이 늦어지고 있어요.');
+    if (late) throw fail('late', all ? ko`여기서 연결이 끊겼어요.` : ko`코치의 답이 늦어지고 있어요.`);
     if (e.part !== undefined || signal?.aborted) throw e; // 이미 정리한 오류이거나 화면이 그만둔 것
-    throw fail('cut', all ? '여기서 연결이 끊겼어요.' : navigator.onLine === false ? '인터넷에 연결되지 않았어요.' : '');
+    throw fail('cut', all ? ko`여기서 연결이 끊겼어요.` : navigator.onLine === false ? ko`인터넷에 연결되지 않았어요.` : '');
   } finally { clearTimeout(timer); signal?.removeEventListener('abort', quit); }
 }

@@ -1,6 +1,7 @@
 // Elo를 끌어서 정하는 자. 방향키로도 움직인다.
 import {el} from './ui.js';
 import {eloWords} from './words.js';
+import {ko} from './lang.js';
 const NS = 'http://www.w3.org/2000/svg';
 const snap = (v, step) => Math.round(v / step) * step, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function slider(node, {get, set, step}) {
@@ -45,9 +46,9 @@ export function journey({min = 400, max = 2400, elo, goal, onchange, step = 50})
       const up = () => { b.removeEventListener('pointermove', mv); b.removeEventListener('pointerup', up); b.removeEventListener('pointercancel', up); zoom(); show(); };
       b.addEventListener('pointermove', mv); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); });
     b.label = label; return b; };
-  const a = make('elo', 'han', '지금 내 Elo'), z = make('goal', 'hanq', '목표 Elo');
+  const a = make('elo', 'han', ko`지금 내 Elo`), z = make('goal', 'hanq', ko`목표 Elo`);
   const show = () => { for (const [b, k] of [[a, 'elo'], [z, 'goal']]) { b.style.left = pct(at[k]) + '%'; b.querySelector('b').textContent = at[k]; describe(b, at[k], min, max, b.label); }
-    line.classList.toggle('near', at.goal - at.elo < 200); fill.style.cssText = `left:${pct(at.elo)}%;width:${pct(at.goal) - pct(at.elo)}%`; const [x, y] = [at.elo, at.goal].map(eloWords); out.textContent = (x === y ? `지금은 ${x}예요. 같은 단계 안에서 ${at.goal - at.elo}만큼 올라가요.` : `지금은 ${x}, 목표는 ${y}예요.`).replace('급예요', '급이에요'); };
+    line.classList.toggle('near', at.goal - at.elo < 200); fill.style.cssText = `left:${pct(at.elo)}%;width:${pct(at.goal) - pct(at.elo)}%`; const [x, y] = [at.elo, at.goal].map(eloWords); out.textContent = (x === y ? ko`지금은 ${x}예요. 같은 단계 안에서 ${at.goal - at.elo}만큼 올라가요.` : ko`지금은 ${x}, 목표는 ${y}예요.`).replace('급예요', '급이에요'); };
   const set = (k, v, held) => { v = snap(v, step); if (k === 'elo') { at.elo = clamp(v, min, max - 100); at.goal = Math.max(at.goal, at.elo + 100); } else { at.goal = clamp(v, min + 100, max); at.elo = Math.min(at.elo, at.goal - 100); } onchange({...at}); if (!held) zoom(); show(); };
   line.append(ticks, fill, a, z); zoom(); show(); return el('div', {}, line, out);
 }

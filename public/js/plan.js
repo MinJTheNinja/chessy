@@ -1,6 +1,7 @@
 // 학습 플랜: 지금 Elo, 목표, 코치 노트를 합쳐 일곱 번의 연습을 짠다. 날짜가 아니라 순서라서 쉬어도 밀리지 않는다.
 import {MIN, MAX} from './strength.js';
 import {S, save} from './state.js';
+import {ko, en, lang} from './lang.js';
 import {themeName, practice, josa} from './words.js';
 import {weak, dueNotes, habit, habitText} from './notes.js';
 import {drillName} from './endings.js';
@@ -26,6 +27,11 @@ export function choose() {
 // 규칙 여정은 처음 배우러 온 사람과 걷다 만 사람에게만 넣는다
 export const newcomer = () => !S.rules && S.chapter < 7 && (S.chapter > 0 ? (S.me.elo || 0) < 700 : (S.me.elo || 0) < 500 && !S.games.length);
 
+const basis = ({elo, goal, minutes}) => ko`지금 Elo ${elo}에서 목표 ${goal}까지, 하루 ${minutes}분으로 짰어요.`;
+/* 적어 둔 까닭. 다른 말로 짠 플랜이면 첫 줄만 지금의 말로 보여 준다 */
+const mine = P => (P.lang || 'ko') === lang();
+export const planWhy = P => mine(P) ? P.why : [basis(P)];
+export const planCoach = P => mine(P) ? P.coach : '';
 export function makePlan() {
   const {elo, goal, minutes} = S.me, {focus: [a, b, c], seen} = choose(), n = {10: 4, 20: 7, 30: 10}[minutes] || 7, half = Math.max(3, Math.round(n / 2)), few = S.notes.filter(x => x.theme).length < 5, two = minutes >= 20, long = minutes >= 30;
   const h = habit(), due = dueNotes(5).length, W = weak(), strategic = W.find(w => w.k === 'plan').w > 1, vague = strategic && W[0].k === 'plan';
@@ -53,28 +59,28 @@ export function makePlan() {
   ];
   if (vague && !left && calm === O) [days[2][0], days[4][0]] = [days[4][0], days[2][0]]; // 가장 큰 약점이면 앞으로 당긴다
   const often = k => W.filter(w => practice(w.k) === k).reduce((s, w) => s + w.n, 0) >= 3;
-  const why = [`지금 Elo ${elo}에서 목표 ${goal}까지, 하루 ${minutes}분으로 짰어요.`];
-  if (left) why.push('먼저 한칸이와 걸으며 규칙을 익히고, 바로 이어서 한 판을 둬요.');
-  if (strategic && !watched) why.push(`당장 잡을 것이 없는 장면에서 더 좋은 자리를 ${vague ? '가장 많이' : '자주'} 놓쳤어요. 그래서 명경기에서 계획을 읽는 연습을 ${vague && !left ? '앞쪽에 ' : ''}넣었어요.`);
-  if (seen.length) why.push(`지난 기록에 ${josa(seen.map((k, i) => i < seen.length - 1 ? josa(themeName(k), '과', '와') : themeName(k)).join(' '), '이', '가')} ${seen.every(often) ? '자주 나와서' : '적혀 있어서'} ${vague ? '퍼즐은 그것부터' : '먼저'} 넣었어요.${few ? ' 아직 기록이 적으니 몇 판 더 두고 다시 짜면 나에게 더 맞아요.' : ''}`);
-  else why.push(`${few ? '아직 기록이 적어서' : '기록에 눈에 띄게 되풀이된 전술이 없어서'} ${left ? '전술은 ' : ''}이 Elo에서 먼저 익히면 좋은 ${josa(themeName(a), '과', '와')} ${themeName(b)}부터 시작해요.`);
-  why.push('앞선 판을 끝까지 이기도록 기초 마무리도 사이에 넣었어요.');
-  if (h) why.push(`말해 준 이유들을 보면 ${habitText(h)} 대국할 때 그 점을 한 번씩 떠올려 보세요.`);
-  S.plan = {t: Date.now(), elo, goal, minutes, focus: [a, b, c], why, days: days.map(d => d.filter(Boolean)), coach: ''}; S.planNo++; save(); return S.plan;
+  const why = [basis({elo, goal, minutes})];
+  if (left) why.push(ko`먼저 한칸이와 걸으며 규칙을 익히고, 바로 이어서 한 판을 둬요.`);
+  if (strategic && !watched) why.push(ko`당장 잡을 것이 없는 장면에서 더 좋은 자리를 ${vague ? ko`가장 많이` : ko`자주`} 놓쳤어요. 그래서 명경기에서 계획을 읽는 연습을 ${vague && !left ? ko`앞쪽에 ` : ''}넣었어요.`);
+  if (seen.length) why.push(ko`지난 기록에 ${josa(seen.map((k, i) => i < seen.length - 1 ? josa(themeName(k), '과', '와') : themeName(k)).join(en() ? ' and ' : ' '), '이', '가')} ${seen.every(often) ? ko`자주 나와서` : ko`적혀 있어서`} ${vague ? ko`퍼즐은 그것부터` : ko`먼저`} 넣었어요.${few ? ko` 아직 기록이 적으니 몇 판 더 두고 다시 짜면 나에게 더 맞아요.` : ''}`);
+  else why.push(ko`${few ? ko`아직 기록이 적어서` : ko`기록에 눈에 띄게 되풀이된 전술이 없어서`} ${left ? ko`전술은 ` : ''}이 Elo에서 먼저 익히면 좋은 ${josa(themeName(a), '과', '와')} ${themeName(b)}부터 시작해요.`);
+  why.push(ko`앞선 판을 끝까지 이기도록 기초 마무리도 사이에 넣었어요.`);
+  if (h) why.push(ko`말해 준 이유들을 보면 ${habitText(h)} 대국할 때 그 점을 한 번씩 떠올려 보세요.`);
+  S.plan = {t: Date.now(), lang: lang(), elo, goal, minutes, focus: [a, b, c], why, days: days.map(d => d.filter(Boolean)), coach: ''}; S.planNo++; save(); return S.plan;
 }
 
 export const doneTask = t => t.did >= t.n, doneDay = d => d.every(doneTask);
 export const today = () => S.plan ? S.plan.days.findIndex(d => !doneDay(d)) : -1;
 const TEXT = {
-  puzzle: t => `${themeName(t.theme)} 퍼즐 ${t.n}개`,
-  mine: () => '내가 놓친 장면 다시 풀기',
-  opera: () => '오페라 게임에서 계획 읽기',
-  trip: t => t.n >= 7 ? '규칙 배우기, 마지막 장까지' : `규칙 배우기, ${t.n}장까지`,
-  game: t => `Elo ${t.elo} 상대와 한 판`,
-  drill: t => `기초 마무리: ${drillName(t.id)}`,
+  puzzle: t => ko`${themeName(t.theme)} 퍼즐 ${t.n}개`,
+  mine: () => ko`내가 놓친 장면 다시 풀기`,
+  opera: () => ko`오페라 게임에서 계획 읽기`,
+  trip: t => t.n >= 7 ? ko`규칙 배우기, 마지막 장까지` : ko`규칙 배우기, ${t.n}장까지`,
+  game: t => ko`Elo ${t.elo} 상대와 한 판`,
+  drill: t => ko`기초 마무리: ${drillName(t.id)}`,
 };
-export const taskText = t => TEXT[t.k]?.(t) || '연습';
-export const taskLeft = t => t.n > 1 && t.did && !doneTask(t) && !['trip', 'mine'].includes(t.k) ? `${t.did}개 했어요` : '';
+export const taskText = t => TEXT[t.k]?.(t) || ko`연습`;
+export const taskLeft = t => t.n > 1 && t.did && !doneTask(t) && !['trip', 'mine'].includes(t.k) ? ko`${t.did}개 했어요` : '';
 export const planLines = () => S.plan.days.map(d => d.map(taskText).join(', '));
 
 /* 연습할 때마다 불러서 플랜에 표시한다. 끝난 과제를 돌려준다.

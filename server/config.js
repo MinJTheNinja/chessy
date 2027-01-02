@@ -32,6 +32,7 @@ export const config = {
   coachTotal: Number(env.COACH_DAILY_TOTAL || 1500),
   elevenKey: env.ELEVENLABS_API_KEY || '',
   elevenVoice: env.ELEVENLABS_VOICE_ID || '',
+  elevenVoiceEn: env.ELEVENLABS_VOICE_ID_EN || env.ELEVENLABS_VOICE_ID || '', // 영어로 말할 때의 목소리. 없으면 같은 목소리를 쓴다
   elevenModel: env.ELEVENLABS_MODEL_ID || 'eleven_flash_v2_5',
   voiceTotal: Number(env.VOICE_DAILY_TOTAL || 1500),
 };

@@ -5,6 +5,7 @@ import {el, img, calm} from './ui.js';
 import {NAME, COL, josa} from './words.js';
 import {clack} from './voice.js';
 import {why} from './moves.js';
+import {ko} from './lang.js';
 
 const FILES = [...'abcdefgh'], seen = (n, q) => q.charCodeAt(0) - 97 < n && q[1] <= n; // 보이는 칸인지
 export function arrow(u, color = 'var(--bad)', flip) {
@@ -22,7 +23,7 @@ export let board = null; // 화면에 하나뿐인 큰 판. 대화 입력이 글
 export class Board {
   constructor() {
     board = this;
-    this.squares = el('div', {className: 'squares', aria: {role: 'grid', label: '체스판'}}); this.live = el('p', {className: 'sr', aria: {live: 'polite'}}); this.over = el('div', {className: 'over'});
+    this.squares = el('div', {className: 'squares', aria: {role: 'grid', label: ko`체스판`}}); this.live = el('p', {className: 'sr', aria: {live: 'polite'}}); this.over = el('div', {className: 'over'});
     this.node = el('div', {className: 'board'}, this.squares, this.over, this.live);
     this.reset(); this.squares.addEventListener('pointerdown', e => this.grab(e));
   }
@@ -42,12 +43,12 @@ export class Board {
         if (this.slide?.to === q && !calm.matches) { const a = order.indexOf(this.slide.from); im.animate([{translate: `${((a % n) - (i % n)) * 126.6}% ${(Math.floor(a / n) - Math.floor(i / n)) * 84.4}%`}, {translate: '0 0'}], {duration: 200, easing: 'ease-out'}); b.style.zIndex = 5; } b.append(im); }
       if (i >= n * n - n) b.append(el('span', {className: 'c f', textContent: q[0]})); if (i % n === 0) b.append(el('span', {className: 'c r', textContent: q[1]}));
       for (const [k, v] of Object.entries({[this.trying ? 'try' : 'l']: this.last && (this.last.from === q || this.last.to === q), sel: this.sel === q, goal: this.goal === q, chk: check === q, to: t, cap: t?.captured})) if (v) b.classList.add(k);
-      b.ariaLabel = q + (p ? `, ${this.hero === q ? '한칸이, ' : ''}${COL[p.color]} ${NAME[p.type]}` : ', 빈칸') + (this.sel === q ? ', 골랐음' : '') + (check === q ? ', 체크' : '') + (t ? t.captured ? ', 잡을 수 있음' : ', 갈 수 있음' : '');
+      b.ariaLabel = q + (p ? `, ${this.hero === q ? ko`한칸이, ` : ''}${COL[p.color]} ${NAME[p.type]}` : ko`, 빈칸`) + (this.sel === q ? ko`, 골랐음` : '') + (check === q ? ko`, 체크` : '') + (t ? t.captured ? ko`, 잡을 수 있음` : ko`, 갈 수 있음` : '');
       b.onkeydown = e => {
         const go = {ArrowLeft: i % n > 0 && -1, ArrowRight: i % n < n - 1 && 1, ArrowUp: i >= n && -n, ArrowDown: i < n * n - n && n, Home: -(i % n), End: n - 1 - i % n}[e.key];
         if (go !== undefined) { e.preventDefault(); if (go) this.move(order[i + go]); }
         else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.tap(q); }
-        else if (e.key === 'Escape' && this.sel) { this.sel = null; this.draw(); this.tell('고르기를 취소했어요.'); }
+        else if (e.key === 'Escape' && this.sel) { this.sel = null; this.draw(); this.tell(ko`고르기를 취소했어요.`); }
       };
       // 화면 읽기 프로그램의 두 번 누르기는 포인터 없이 click만 온다
       b.onclick = () => { if (performance.now() - (this.touched || -9999) > 900) this.tap(q); }; return b; });
@@ -63,14 +64,14 @@ export class Board {
       const ms = g.moves({square: this.sel, verbose: true}).filter(m => m.to === q);
       if (ms.length) return ms[0].promotion && !this.goal ? this.promote(ms) : this.done(ms.find(m => !m.promotion || m.promotion === 'q'));
       if (!own) { this.tell(why(g, g.get(this.sel).type, this.sel, q)); this.onMiss?.(g.get(this.sel).type, q); }
-    } else if (!this.sel && !own) this.tell(p ? '상대 기물이에요.' : '빈칸이에요.');
+    } else if (!this.sel && !own) this.tell(p ? ko`상대 기물이에요.` : ko`빈칸이에요.`);
     this.sel = own && this.sel !== q ? q : null; this.draw(); if (!this.sel) return;
-    const L = [...new Set(g.moves({square: q, verbose: true}).filter(m => seen(this.n, m.to)).map(m => m.to + (m.captured ? ` ${NAME[m.captured]} 잡기` : '')))];
-    this.tell(`${q} ${josa(NAME[p.type], '을', '를')} 골랐어요. ${L.length ? `갈 수 있는 칸 ${L.join(', ')}.` : '지금은 갈 수 있는 칸이 없어요.'}`);
+    const L = [...new Set(g.moves({square: q, verbose: true}).filter(m => seen(this.n, m.to)).map(m => m.to + (m.captured ? ko` ${NAME[m.captured]} 잡기` : '')))];
+    this.tell(ko`${q} ${josa(NAME[p.type], '을', '를')} 골랐어요. ${L.length ? ko`갈 수 있는 칸 ${L.join(', ')}.` : ko`지금은 갈 수 있는 칸이 없어요.`}`);
   }
   done(m) { this.sel = null; this.onMove(m); }
   promote(ms) { // 승진할 기물은 판 위에서 고른다
-    const color = ms[0].color, box = el('div', {className: 'promote', aria: {role: 'dialog', label: '승진할 기물'}}, ['q', 'r', 'b', 'n'].map(t => el('button', {type: 'button', aria: {label: NAME[t]}, onclick: () => { box.remove(); this.done(ms.find(m => m.promotion === t)); }}, img(color + t))));
+    const color = ms[0].color, box = el('div', {className: 'promote', aria: {role: 'dialog', label: ko`승진할 기물`}}, ['q', 'r', 'b', 'n'].map(t => el('button', {type: 'button', aria: {label: NAME[t]}, onclick: () => { box.remove(); this.done(ms.find(m => m.promotion === t)); }}, img(color + t))));
     this.over.append(box); box.firstChild.focus(); box.onkeydown = e => { if (e.key === 'Escape') this.draw(); };
   }
   grab(e) {
