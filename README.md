@@ -49,7 +49,7 @@ Upstash Redis, Metered TURN, NVIDIA 번역은 새 사이트가 쓰지 않는다.
 
 ## 비용 막기
 
-AI 코치는 하루 사용량을 제한한다. `COACH_DAILY_GUEST`(기본 10), `COACH_DAILY_USER`(60), `COACH_DAILY_TOTAL`(1500)로 바꾼다. Anthropic Console에서도 월 한도를 걸어 둔다. 기본 모델 `claude-opus-5-6`은 30일 데이터 보관이 필요하고, `COACH_MODEL`로 바꿀 수 있다.
+AI 코치는 하루 사용량을 제한한다. `COACH_DAILY_GUEST`(기본 5), `COACH_DAILY_USER`(10), `COACH_DAILY_TOTAL`(1500)로 바꾼다. Anthropic Console에서도 월 한도를 걸어 둔다. 기본 모델 `claude-sonnet-5-6`은 `COACH_MODEL`로 바꿀 수 있다.
 
 이메일 가입은 메일로 받은 여섯 자리 코드를 넣어야 끝난다. 보내는 계정은 `MAIL_USER`와 `MAIL_PASSWORD`(Gmail은 2단계 인증을 켠 뒤 만드는 앱 비밀번호)이고, 비어 있으면 이메일 가입이 닫히고 Google 가입만 된다. 하루 메일은 `MAIL_DAILY_TOTAL`(400)통까지.
 

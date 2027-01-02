@@ -16,7 +16,7 @@ export const config = {
   posthogHost: (env.NEXT_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com').replace(/\/$/, ''),
   staffEmails: list(env.STAFF_EMAILS),
   coachEnabled: Boolean(env.ANTHROPIC_API_KEY),
-  coachModel: env.COACH_MODEL || 'claude-opus-5-6',
+  coachModel: env.COACH_MODEL || 'claude-sonnet-5-6', // 2027-01-02 비교에서 Opus와 답의 질이 같았고 값은 절반
   coachShowUse: env.COACH_SHOW_USE === '1', // 시험할 때만: 답 끝에 쓴 토큰과 값을 함께 보낸다
   // 하루 사용 한도. 비용이 예상 밖으로 커지는 것을 막는다.
   coachPerGuest: Number(env.COACH_DAILY_GUEST || 5),

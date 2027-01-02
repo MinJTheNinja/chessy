@@ -30,7 +30,7 @@ test('엔진 파일의 형식이 맞다', async () => { const r = await call('GE
 test('코치: 검증된 사실로 요청을 만들고 답을 흘려보낸다', async () => {
   const r = await call('POST', '/api/coach', talk('중앙을 잡고 싶어서요')); const L = (await r.text()).trim().split('\n').map(x => JSON.parse(x));
   assert.match(L.filter(x => x.t).map(x => x.t).join(''), /유형: 상대 응수/); assert.deepEqual(L.at(-1), {done: true, left: 4});
-  const q = seen.at(-1); assert.equal(q.body.model, 'claude-opus-5-6'); assert.equal(q.body.fallbacks, 'default'); assert.match(q.beta, /server-side-fallback/); assert.equal(q.body.output_config.effort, 'low'); assert.match(q.body.messages[0].content, /학생의 수: e4/);
+  const q = seen.at(-1); assert.equal(q.body.model, 'claude-sonnet-5-6'); assert.equal(q.body.fallbacks, 'default'); assert.match(q.beta, /server-side-fallback/); assert.equal(q.body.output_config.effort, 'low'); assert.match(q.body.messages[0].content, /학생의 수: e4/);
 });
 test('코치: 판과 다른 문장은 내보내지 않고 이어서 다시 묻는다', async () => {
   const ask = async t => (await (await call('POST', '/api/coach', talk(t))).text()).trim().split('\n').map(x => JSON.parse(x)), all = L => L.map(x => x.t || '').join(''), n = seen.length;
