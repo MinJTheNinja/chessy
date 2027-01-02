@@ -16,7 +16,7 @@ export const FAQ_EN = RULE => [
   [/two squares|double/i, 'A pawn can go two squares only from its starting square, before it has ever moved.'],
   [/promot|become a queen|eighth|other end|dream/i, 'When a pawn reaches the far end of the board it turns into a queen, rook, bishop or knight. Almost everyone picks the queen.'],
   [/jump|over (a|other|another)/i, 'Only the knight can jump over other pieces. Everyone else has to stop when something is in the way.'],
-  [/who are you|your name|hankan/i, 'I’m Hankan, a pawn. In Korean, “han kan” means “one square”, and that’s how I walk.'],
+  [/who are you|your name|hank(an)?\b/i, 'I’m Hank, a pawn. It’s short for “han kan”, Korean for “one square”, and that’s how I walk.'],
   [/pawn/i, RULE.p], [/knight|horse/i, RULE.n], [/bishop/i, RULE.b], [/rook/i, RULE.r], [/queen/i, RULE.q], [/king/i, RULE.k],
   [/how long|how many chapters|when.*(finish|over)/i, 'There are seven chapters. Each one takes a few minutes, and the chapters you finish are saved even if you leave.'],
   [/hard|difficult|confus|can(’|')?t do/i, 'Take your time. You can’t lose anything by getting it wrong, so tap around as much as you like.'],

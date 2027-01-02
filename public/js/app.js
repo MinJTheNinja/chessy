@@ -24,7 +24,7 @@ const MENU = [['home', ko`내 체스`, 'notes'], ['play', ko`대국`, 'play'], [
 const BACK = {...PARENT, play: 'home', account: 'home', about: 'account'}; // 왼쪽 위 화살표가 가는 곳
 const TITLE = {home: ko`EasyMate(이지메이트) | 두는 이유까지 배우는 체스`, play: ko`대국`, puzzle: ko`퍼즐`, learn: ko`연습`, trip: ko`한칸이와 규칙 배우기`, opera: ko`오페라 게임`, archive: ko`명경기 자료실`, replay: ko`명경기 따라 두기`, plan: ko`일곱 번의 연습`, notes: ko`모든 기록`, moment: ko`다시 보기`, dare: ko`너라면 뭐 둘래?`, review: ko`대국 되짚기`, basics: ko`기초 마무리`, bring: ko`내 대국 가져오기`, about: ko`팀과 활동`, hello: ko`EasyMate 소개`, account: ko`내 계정`};
 const main = document.querySelector('#main'), top = document.querySelector('#top'), foot = document.querySelector('#foot');
-const MARK = '<svg viewBox="0 0 40 44" aria-hidden="true"><circle cx="20" cy="11" r="9.5" fill="currentColor"/><path d="M12 25h16q1 9 8 13v5H4v-5q7-4 8-13z" fill="currentColor"/><path d="M9 20.5h22v6H9zM23 25h7v11h-7z" fill="var(--mark)"/></svg>';
+const MARK = '<svg viewBox="6 1 36 44" aria-hidden="true"><path d="M19 25h10q1 9 9 13.5V44H10v-5.5Q18 34 19 25z" fill="currentColor"/><rect x="14" y="26.8" width="20" height="3.8" rx="1.9" fill="currentColor"/><circle cx="24" cy="16.5" r="10" fill="currentColor"/><path d="M11.2 16.5a12.8 12.8 0 0 1 25.6 0" fill="none" stroke="currentColor" stroke-width="2.5"/><rect x="8.3" y="12.3" width="5.6" height="9.8" rx="2.6" fill="var(--mark)"/><rect x="34.1" y="12.3" width="5.6" height="9.8" rx="2.6" fill="var(--mark)"/></svg>';
 
 /* 뒤로 가기나 새로고침 뒤에도 같은 노트, 같은 대국을 열 수 있게 주소 기록에 열쇠만 남긴다 */
 const KEPT = ['moment', 'review', 'basics', 'puzzle', 'learn', 'replay'];
