@@ -1,7 +1,7 @@
 // 코치 노트: 놓친 순간을 모으고, 약점 순위를 내고, 간격을 두고 다시 보여 준다
 import {S, save} from './state.js';
 import {Chess} from '../vendor/chess.js';
-import {ko, en} from './lang.js';
+import {ko} from './lang.js';
 import {THEMES, say, josa, gradeName} from './words.js';
 import {uci, mv} from './tactics.js';
 import {NOTES, keepNotes} from './keep.js';
@@ -16,7 +16,7 @@ export function note(fen, m, f, src, extra = {}) {
   const old = S.notes.find(n => n.fen === fen && n.u === u);
   if (old) {
     // 다른 판에서 같은 실수를 또 했다면 처음부터 다시 연습한다
-    if (more.gid && more.gid !== old.gid) Object.assign(old, {t: Date.now(), step: 0, due: Date.now(), seenT: 0, done: false, got: 0});
+    if (more.gid && more.gid !== old.gid) Object.assign(old, {t: Date.now(), step: 0, due: Date.now(), seenT: 0, done: false, got: 0, also: [...new Set([...(old.also || []), old.gid].filter(g => g && g !== more.gid))].slice(-10)}); // 습관을 셀 때는 앞의 판도 센다
     Object.assign(old, more); S.notes.sort((a, b) => (b.t || 0) - (a.t || 0)); save(); return old;
   }
   if (!f.d.theme && !more.why) return null;
@@ -71,14 +71,6 @@ export function reviewed(note, ok) {
   }
   save();
 }
-
-export function habit() {
-  const c = {}; for (const n of S.notes) if (n.type && n.type !== '좋은 생각') c[n.type] = (c[n.type] || 0) + 1;
-  const [k, n] = Object.entries(c).sort((a, b) => b[1] - a[1])[0] || [];
-  return n >= 2 ? {k, n} : null;
-}
-const HABIT = {'상대 응수': ko`상대의 다음 수`, '잡을 기물': ko`그냥 잡을 수 있는 기물`, '킹 안전': ko`킹의 안전`, 전개: ko`기물 꺼내기`, 계산: ko`몇 수 앞`};
-export const habitText = h => en() ? ko`${HABIT[h.k] || h.k} 습관 ${h.n}` : ko`‘${HABIT[h.k] || h.k}’${josa(HABIT[h.k] || h.k, '을', '를').slice(-1)} 더 살펴보면 좋을 장면이 ${h.n}개 있었어요.`;
 
 export const record = () => ({elo: S.me.elo, goal: S.me.goal, stats: weak().filter(w => w.n || w.ok || w.no), notes: S.notes.slice(0, 25).map(n => ({move: moveName(n), grade: n.grade, theme: themeOf(n), why: n.why}))});
 

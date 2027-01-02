@@ -32,6 +32,7 @@ const PAGES = each(() => ({
   '/review': [ko`대국 되짚기 | EasyMate`, ko`둔 대국을 한 수씩 다시 보며 중요한 순간을 다시 풀어요.`],
   '/basics': [ko`체스 기초 마무리 연습 | EasyMate`, ko`룩 둘, 퀸, 룩 하나, 폰으로 이기는 법을 컴퓨터와 끝까지 두며 익혀요.`],
   '/bring': [ko`내 대국 가져오기 | EasyMate`, ko`Chess.com이나 Lichess에서 둔 대국을 가져와, 이해되지 않는 수를 코치와 이야기해요.`],
+  '/try': [ko`1분 체스 함정 체험 | EasyMate`, ko`이 폰, 공짜일까요? 가입 없이 한 장면을 둬 보고, 내 생각 습관의 이름을 알아봐요.`],
   '/hello': [ko`EasyMate 소개 | EasyMate`, ko`엔진은 답을 알려 줘요. EasyMate는 내가 둔 이유를 듣고, 그 수가 왜 좋은지 눈높이에 맞춰 설명해 줘요.`],
   '/about': [ko`팀과 활동 소개 | EasyMate`, ko`EasyMate를 만드는 고등학생 팀과 지금까지 해 온 활동을 소개해요.`],
   '/account': [ko`내 계정 | EasyMate`, ko`로그인하면 기록과 연습을 다른 기기에서도 이어 할 수 있어요.`],
@@ -97,11 +98,11 @@ const api = {
   'POST /api/coach': async (req, res, user) => {
     if (!config.coachEnabled) return json(res, 503, {error: ko`AI 코치가 아직 연결되지 않았어요.`});
     const who = actor(req, user); if (!burst('coach' + who, 12)) return slow(res);
-    const body = await readBody(req, 40_000); let prompt;
-    try { prompt = speakIn(body.lang === 'ko' ? 'ko' : body.lang === 'en' ? 'en' : lang(), () => buildCoach(body)); } catch { return json(res, 400, {error: ko`국면을 읽지 못했어요.`}); } // 국면과 수를 서버가 다시 검사한다
+    const body = await readBody(req, 40_000), tongue = body.lang === 'ko' ? 'ko' : body.lang === 'en' ? 'en' : lang(); let prompt;
+    try { prompt = speakIn(tongue, () => buildCoach(body)); } catch { return json(res, 400, {error: ko`국면을 읽지 못했어요.`}); } // 국면과 수를 서버가 다시 검사한다
     const over = await spend('coach', coachCaps(req, user));
     if (over) return json(res, 429, {error: over === 'actor' && !user && config.databaseUrl ? ko`오늘 체험할 수 있는 코치 대화를 모두 썼어요. 로그인하면 더 이야기할 수 있어요.` : LIMIT[over]});
-    await coach(prompt, res);
+    await speakIn(tongue, () => coach(prompt, res));
   },
   'POST /api/voice': async (req, res, user) => {
     const {text} = await readBody(req, 4000), who = actor(req, user);

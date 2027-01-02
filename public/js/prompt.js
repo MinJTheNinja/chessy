@@ -65,11 +65,12 @@ function talk(b) {
   const turns = (Array.isArray(b.turns) ? b.turns : []).slice(-11).map(x => ({role: x.role === 'assistant' ? 'assistant' : 'user', content: text(x.content, 700)})).filter(x => x.content);
   while (turns.length && turns[0].role !== 'user') turns.shift();
   if (turns.at(-1)?.role !== 'user') throw new Error('no question');
-  return {system: TALK(), messages: [{role: 'user', content: ko`[검증된 사실: Stockfish 결과. 점수는 두는 쪽 기준]\n${facts.join('\n')}\n\n[학생의 말]\n${turns[0].content}`}, ...turns.slice(1)]};
+  return {guard: {fen, u: b.u && String(b.u).slice(0, 5), foe: Boolean(b.foe), near: turns.flatMap(x => x.content.match(/[a-h][1-8]/g) || []), hide: ['puzzle', 'opera'].includes(b.scene) || b.shown === false, lines: [...top, ...(b.u ? [{...clean(fen, b.mine), mine: true}] : [])].map(l => ({u: l.u, mate: l.mate, mine: l.mine}))},
+    system: TALK(), messages: [{role: 'user', content: ko`[검증된 사실: Stockfish 결과. 점수는 두는 쪽 기준]\n${facts.join('\n')}\n\n[학생의 말]\n${turns[0].content}`}, ...turns.slice(1)]};
 }
 function clean(fen, l = {}) {
   const pv = (Array.isArray(l.pv) ? l.pv : []).slice(0, 6).map(u => String(u).slice(0, 5));
-  return {cp: num(l.cp, -10000, 10000) ?? 0, mate: l.mate == null ? null : num(l.mate, -99, 99), moves: line(fen, pv).map(m => m.san)};
+  return {cp: num(l.cp, -10000, 10000) ?? 0, mate: l.mate == null ? null : num(l.mate, -99, 99), moves: line(fen, pv).map(m => m.san), u: pv};
 }
 
 function record(b) {

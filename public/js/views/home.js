@@ -7,6 +7,8 @@ import {setElo, dueNotes, phrase, moveName} from '../notes.js';
 import {ko, en} from '../lang.js';
 import {mv} from '../tactics.js';
 import {insight, scenes, when} from '../insight.js';
+import {habit, headline, trend, HABIT} from '../habits.js';
+import {send} from '../analytics.js';
 import {today, taskText, doneDay, makePlan, nextTask} from '../plan.js';
 import {THEMES, srcName, doing, josa, practice, themeName} from '../words.js';
 import {at} from '../story.js';
@@ -48,7 +50,7 @@ function welcome(app) {
   const trip = () => { if (isNew) begin(450); app.go('trip'); }, now = () => { if (!isNew) return app.go('play'); S.setup = {...S.setup, elo: 600}; save(); app.go('play', 'now'); }, bring = () => app.go('bring');
   const way = (t, who, pic, f) => el('li', {}, el('button', {type: 'button', onclick: f}, el('span', {className: 'tile'}, img(pic)), el('span', {className: 'say'}, el('b', {textContent: t}), el('span', {textContent: who})), icon('next')));
   const good = (t, more) => el('li', {}, h(3, t), p(more));
-  box.append(h(1, ko`두는 이유까지 배우는 체스`), p(ko`AI\u00a0엔진이 고른 수가 왜 좋은지, 내가 둔 이유를 듣고 내 눈높이에 맞춰 설명해 줘요.`), el('div', {className: 'first'}, main(ko`한 판 둬 보기`, now), act(ko`체스가 처음이에요`, trip, 'next', 'quiet')));
+  box.append(h(1, ko`두는 이유까지 배우는 체스`), p(ko`AI\u00a0엔진이 고른 수가 왜 좋은지, 내가 둔 이유를 듣고 내 눈높이에 맞춰 설명해 줘요.`), el('div', {className: 'first'}, main(ko`1분만 둬 보기`, () => app.go('try')), act(ko`바로 한 판 두기`, now, 'play', 'quiet'), act(ko`체스가 처음이에요`, trip, 'next', 'quiet')));
   return [hero,
     // 엔진만 볼 때: 답은 있는데 이유가 없다
     el('section', {className: 'wide alone'}, h(2, ko`엔진은 답을 알려 줘요. 이유는 빼고요.`),
@@ -80,20 +82,29 @@ const LOOK = {
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const whole = f => !f ? START : f.includes(' ') ? f : f + ' w - - 0 1';
 
+/* 판마다 점 하나. 채운 점이 그 습관이 나온 판이고, 오른쪽이 최근이다 */
+export const dots = H => el('span', {className: 'pips', aria: {role: 'img', label: ko`${H.of}판 중 ${H.n}판`}}, H.dots.map(x => el('i', {className: x ? '' : 'o'})));
+let told = false; // 습관을 보여 준 것은 한 번만 센다
+
 /* 이야기의 중심: 지금 다시 볼 장면 하나. 아래 작은 판을 누르면 바꿔 볼 수 있다 */
-function spotlight(app, {due, list}, task) {
+function spotlight(app, {due, list}, task, H) {
   const board = el('div', {className: 'spot-board'}), says = el('div', {className: 'spot-in'}), row = el('div', {className: 'thumbs', aria: {role: 'group', label: ko`다른 장면 고르기`}});
   const black = n => n.fen.split(' ')[1] === 'b';
+  // 되풀이된 습관이 있으면 그것이 제목이 되고, 그 습관이 나온 장면들이 아래에 온다
+  if (H && !told) { told = true; send('habit_seen', {habit: H.k, games: H.of, times: H.n, trend: H.trend}); }
+  const lesson = H && [el('p', {className: 'spot-top', textContent: ko`내 생각 습관`}), h(1, headline(H)), el('p', {className: 'habit-row'}, dots(H), trend(H) && el('span', {textContent: trend(H)})), el('p', {className: 'habit-ask'}, el('span', {textContent: ko`다음 판에서는 두기 전에`}), el('q', {textContent: HABIT[H.k].ask}))];
   const show = i => {
     const n = list[i], kind = ['퍼즐', '오페라 게임'].includes(n.src) ? srcName(n.src) : en() ? 'Game' : '대국', from = n.src === '가져온 대국' ? srcName(n.src) : en() ? `${kind}, ${when(n.t)}` : `${when(n.t)} ${kind}`;
     board.replaceChildren(mini(n.fen, [n.u], [], black(n)));
-    says.replaceChildren(el('p', {className: 'spot-top', textContent: i < due ? ko`다시 볼 때가 된 장면 ${due}개` : ko`내가 놓친 장면`}), h(1, n.why ? `“${n.why}”` : `${phrase(n).replace(/\.$/, '')}`),
+    const then = `${from}${en() ? ':' : ','} ${josa(doing(new Chess(n.fen).move(mv(n.u))), '이었어요', '였어요')}.${n.why ? ' ' + ko`그때 이유는 “${n.why}”` : ''}`;
+    if (H) says.replaceChildren(...lesson, p(then, 'habit-scene'), main(ko`이 장면 다시 둬 보기`, () => { send('habit_drill', {habit: H.k}); app.go('puzzle', n); }), act(ko`코치와 이야기하기`, () => app.go('moment', n), 'talk', 'quiet'));
+    else says.replaceChildren(el('p', {className: 'spot-top', textContent: i < due ? ko`다시 볼 때가 된 장면 ${due}개` : ko`내가 놓친 장면`}), h(1, n.why ? `“${n.why}”` : `${phrase(n).replace(/\.$/, '')}`),
       p(`${from}${en() ? ':' : ','} ${josa(doing(new Chess(n.fen).move(mv(n.u))), '이었어요', '였어요')}.${n.why ? ` ${phrase(n).replace(/\.$/, '')}.` : ''}`),
       main(ko`여기서 다시 둬 보기`, () => task && !i ? start(app, task) : app.go('puzzle', n)), act(ko`코치와 이야기하기`, () => app.go('moment', n), 'talk', 'quiet'));
     [...row.children].forEach((b, j) => b.setAttribute('aria-pressed', j === i));
   };
   row.append(...list.map((n, i) => el('button', {type: 'button', aria: {label: `${moveName(n)}${n.why ? `, ${n.why}` : ''}`}, onclick: () => show(i)}, mini(n.fen, [n.u], [], black(n))))); row.hidden = list.length < 2; show(0);
-  return el('section', {className: 'spot'}, el('div', {className: 'spot-row'}, board, el('div', {className: 'spot-side'}, says, row)));
+  return el('section', {className: 'spot' + (H ? ' habit' : '')}, el('div', {className: 'spot-row'}, board, el('div', {className: 'spot-side'}, says, row)));
 }
 
 /* 놓친 장면이 없을 때는 다음 연습이 그 자리에 온다 */
@@ -132,9 +143,10 @@ export default app => {
   // 계정에 이미 있는 플랜을 덮지 않게, 로그인 확인이 끝난 뒤에 짠다
   if (!S.plan && app.known !== 'wait') makePlan();
   const t = S.plan && nextTask(), V = scenes(), focus = t?.k !== 'trip' && V.list.length > 0, {title, text} = insight();
-  const mine = focus && t?.k === 'mine' && V.due > 0; // 다음 연습이 바로 이 장면들이면 따로 한 번 더 적지 않는다
+  const H = t?.k !== 'trip' && habit(), own = H && {due: 0, list: H.scenes.filter(n => n.u !== n.best).slice(0, 6)}, led = own?.list.length > 0;
+  const mine = !led && focus && t?.k === 'mine' && V.due > 0; // 다음 연습이 바로 이 장면들이면 따로 한 번 더 적지 않는다
   const first = t && t.k !== 'trip' && !focus && !S.games.length && !today() && !t.did; // 규칙은 알지만 아직 아무 판도 없다
-  const hero = first ? ask(app) : focus ? spotlight(app, V, mine && t) : t ? lead(app, t) : null;
+  const hero = first ? ask(app) : led ? spotlight(app, own, null, H) : focus ? spotlight(app, V, mine && t) : t ? lead(app, t) : null;
   if (playing) page.append(act(ko`두던 판 이어서 두기`, () => app.go('play'), 'play'));
   const asked = !first && t?.k !== 'trip' && !S.games.some(g => g.from); if (asked) page.append(strip(app));
   if (S.notes.length || S.games.length) add(page, h(2, title), text && p(text, 'soft'));

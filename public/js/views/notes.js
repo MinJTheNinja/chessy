@@ -7,19 +7,22 @@ import {warm} from '../engine.js';
 import {mv} from '../tactics.js';
 import {caps, host} from '../voice.js';
 import {insight, when, spark, won} from '../insight.js';
+import {habits, HABIT} from '../habits.js';
+import {dots} from './home.js';
 import {again, instead} from './review.js';
 import * as words from '../words.js';
 import {ko, cap, locale} from '../lang.js';
 
-const {weak, mistakes, habit, record, phrase} = N, {THEMES, themeName, josa} = words;
+const {weak, mistakes, record, phrase} = N, {THEMES, themeName, josa} = words;
 const themeOf = n => N.themeOf?.(n) ?? n.theme, doing = m => words.doing?.(m) || words.say(m);
 const {practice} = words;
 
 export function notes(app) {
-  warm(); const page = el('div', {className: 'wide notes'}), H = habit(), {title, text, few, shown} = insight();
+  warm(); const page = el('div', {className: 'wide notes'}), H = habits(), {title, text, few, shown} = insight();
   if (!S.notes.length && !S.games.length && !shown.length) { add(page, h(1, ko`아직 비어 있는 기록`), p(ko`대국을 두면 결과와 놓친 장면이 여기에 쌓여요. 다른 곳에서 둔 대국이 있다면 그 판부터 이야기해도 좋아요.`), el('button', {type: 'button', className: 'main', textContent: ko`둔 대국 가져오기`, onclick: () => app.go('bring')}), act(ko`한 판 두기`, () => app.go('play'), 'play', 'quiet')); return [page]; }
-  add(page, h(1, title), text && p(text), H && p(N.habitText(H)));
+  add(page, h(1, title), text && p(text));
   if ((caps.coach || host.ask) && !few) { const spot = el('div'), b = act(ko`코치에게 종합 진단 듣기`, async () => { b.remove(); const line = p(ko`기록을 읽고 있어요.`, 'coach-said'); spot.append(el('div', {}, line)); const r = await app.talk.stream(line, {kind: 'diagnose', ...record()}); if (!r.ok && line.isConnected) line.textContent = r.why || ko`지금은 답을 받지 못했어요. 잠시 뒤 다시 해 주세요.`; }, 'talk'); add(page, spot, b); }
+  if (H.length) add(page, h(2, ko`내 생각 습관`, 'gap'), p(ko`점 하나가 한 판이에요. 채운 점은 그 습관이 나온 판이고, 오른쪽이 최근이에요.`, 'small'), el('dl', {className: 'dots'}, H.flatMap(x => [el('dt', {textContent: cap(HABIT[x.k].name)}), el('dd', {}, dots(x), el('span', {textContent: ko`${x.of}판 중 ${x.n}판`}))])));
   if (shown.length) add(page, h(2, ko`유형별로 보기`, 'gap'), p(ko`채운 점은 내가 놓친 것, 빈 점은 상대에게 내준 것이에요.`, 'small'), el('dl', {className: 'dots'}, shown.flatMap(w => [el('dt', {textContent: themeName(w.k)}), el('dd', {}, el('span', {className: 'pips', aria: {role: 'img', label: ko`놓친 것 ${w.missed}번, 내준 것 ${w.allowed}번`}}, Array.from({length: Math.min(30, w.n)}, (_, i) => el('i', {className: i < w.missed ? '' : 'o'}))), el('span', {textContent: w.ok + w.no ? ko`퍼즐 ${w.ok + w.no}개 중 ${w.ok}개 정답` : ''}))])));
   let n = 12; const box = el('div', {className: 'boards'}), more = act(ko`더 보기`, () => { n += 24; fill(); }, 'more', 'quiet');
   const fill = () => { box.replaceChildren(...S.notes.slice(0, n).map(x => el('button', {type: 'button', onclick: () => app.go('moment', x)}, mini(x.fen, [x.u], [], x.fen.split(' ')[1] === 'b'), el('b', {textContent: cap(N.moveName(x))}), x.why ? el('q', {textContent: x.why}) : el('span', {textContent: phrase(x).replace(/\.?$/, '.')}), x.got && el('span', {className: 'got', textContent: ko`이해했어요`})))); more.hidden = n >= S.notes.length; };

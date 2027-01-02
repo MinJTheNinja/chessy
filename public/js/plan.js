@@ -3,7 +3,8 @@ import {MIN, MAX} from './strength.js';
 import {S, save} from './state.js';
 import {ko, en, lang} from './lang.js';
 import {themeName, practice, josa} from './words.js';
-import {weak, dueNotes, habit, habitText} from './notes.js';
+import {weak, dueNotes} from './notes.js';
+import {habit, headline, HABIT} from './habits.js';
 import {drillName} from './endings.js';
 
 // 이 Elo 구간에서 먼저 익히면 좋은 전술. 코치의 판단으로 정한 순서다
@@ -65,7 +66,7 @@ export function makePlan() {
   if (seen.length) why.push(ko`지난 기록에 ${josa(seen.map((k, i) => i < seen.length - 1 ? josa(themeName(k), '과', '와') : themeName(k)).join(en() ? ' and ' : ' '), '이', '가')} ${seen.every(often) ? ko`자주 나와서` : ko`적혀 있어서`} ${vague ? ko`퍼즐은 그것부터` : ko`먼저`} 넣었어요.${few ? ko` 아직 기록이 적으니 몇 판 더 두고 다시 짜면 나에게 더 맞아요.` : ''}`);
   else why.push(ko`${few ? ko`아직 기록이 적어서` : ko`기록에 눈에 띄게 되풀이된 전술이 없어서`} ${left ? ko`전술은 ` : ''}이 Elo에서 먼저 익히면 좋은 ${josa(themeName(a), '과', '와')} ${themeName(b)}부터 시작해요.`);
   why.push(ko`앞선 판을 끝까지 이기도록 기초 마무리도 사이에 넣었어요.`);
-  if (h) why.push(ko`말해 준 이유들을 보면 ${habitText(h)} 대국할 때 그 점을 한 번씩 떠올려 보세요.`);
+  if (h) why.push(ko`${headline(h)}. 둘 때마다 이렇게 한 번 물어보세요. ${HABIT[h.k].ask}`);
   S.plan = {t: Date.now(), lang: lang(), elo, goal, minutes, focus: [a, b, c], why, days: days.map(d => d.filter(Boolean)), coach: ''}; S.planNo++; save(); return S.plan;
 }
 
